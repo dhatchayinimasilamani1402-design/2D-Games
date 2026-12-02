@@ -35,6 +35,7 @@
       this.renderer = new ns.Renderer(this.canvas, this.config);
 
       this.vesselHudNodes = [];
+      this.siphonHudNodes = [];
       this.completionAnim = this._createEmptyCompletionAnim();
 
       this._loop = this._loop.bind(this);
@@ -83,6 +84,7 @@
       this.timeRemaining = this.levelDef ? this.levelDef.timeLimit : 90;
       this.completionAnim = this._createEmptyCompletionAnim();
       this._rebuildVesselHUD();
+      this._rebuildSiphonHUD();
       this._syncMenuPicker();
     }
 
@@ -112,13 +114,87 @@
         const text = document.createElement('span');
         text.className = 'hud-value';
 
+        const trend = document.createElement('span');
+        trend.className = 'hud-trend steady';
+        trend.textContent = '●';
+
         pill.appendChild(label);
         pill.appendChild(wrap);
         pill.appendChild(text);
+        pill.appendChild(trend);
         container.appendChild(pill);
 
-        this.vesselHudNodes.push({ textEl: text, barEl: fill, tickEl: tick });
+        this.vesselHudNodes.push({ textEl: text, barEl: fill, tickEl: tick, trendEl: trend });
       }
+    }
+
+    _rebuildSiphonHUD() {
+      const container = this.ui.hudSiphons;
+      if (!container) return;
+      container.innerHTML = '';
+      this.siphonHudNodes = [];
+
+      this.environment.siphons.forEach((s, idx) => {
+        const pill = document.createElement('div');
+        pill.className = 'hud-pill siphon-controls';
+
+        const label = document.createElement('span');
+        label.className = 'hud-label';
+        label.textContent = s.label.toUpperCase();
+
+        const flowEl = document.createElement('span');
+        flowEl.className = 'hud-value';
+
+        const btnDown = document.createElement('button');
+        btnDown.className = 'hud-mini-btn';
+        btnDown.type = 'button';
+        btnDown.textContent = '−';
+        btnDown.title = idx === 0 ? 'Decrease Flow (Z / Q)' : 'Decrease Flow (C / Q)';
+        btnDown.addEventListener('click', () => {
+          if (this.state === this.config.STATES.PLAYING) {
+            this.water.selectSiphon(idx);
+            this.water.adjustFlow(-this.config.WATER.FLOW_STEP, idx);
+            this.tutorial.notifyPlayerAction();
+            this._updateHUD();
+          }
+        });
+
+        const btnUp = document.createElement('button');
+        btnUp.className = 'hud-mini-btn';
+        btnUp.type = 'button';
+        btnUp.textContent = '+';
+        btnUp.title = idx === 0 ? 'Increase Flow (X / E)' : 'Increase Flow (V / E)';
+        btnUp.addEventListener('click', () => {
+          if (this.state === this.config.STATES.PLAYING) {
+            this.water.selectSiphon(idx);
+            this.water.adjustFlow(this.config.WATER.FLOW_STEP, idx);
+            this.tutorial.notifyPlayerAction();
+            this._updateHUD();
+          }
+        });
+
+        const btnToggle = document.createElement('button');
+        btnToggle.className = 'hud-mini-btn';
+        btnToggle.type = 'button';
+        btnToggle.title = 'Toggle Siphon (Space)';
+        btnToggle.addEventListener('click', () => {
+          if (this.state === this.config.STATES.PLAYING) {
+            this.water.selectSiphon(idx);
+            this.water.toggleSiphon(idx);
+            this.tutorial.notifyPlayerAction();
+            this._updateHUD();
+          }
+        });
+
+        pill.appendChild(label);
+        pill.appendChild(flowEl);
+        pill.appendChild(btnDown);
+        pill.appendChild(btnUp);
+        pill.appendChild(btnToggle);
+        container.appendChild(pill);
+
+        this.siphonHudNodes.push({ pill, flowEl, btnToggle, btnDown, btnUp });
+      });
     }
 
     _syncMenuPicker() {
@@ -174,35 +250,6 @@
       this.ui.btnTips.addEventListener('click', () => {
         if (this.currentLevelId === 1) {
           this.tutorial.setDismissed(!this.tutorial.dismissed);
-          this._updateHUD();
-        }
-      });
-
-      this.ui.btnFlowDown.addEventListener('click', () => {
-        if (this.state === this.config.STATES.PLAYING) {
-          this.water.adjustFlow(-this.config.WATER.FLOW_STEP);
-          this.tutorial.notifyPlayerAction();
-          this._updateHUD();
-        }
-      });
-      this.ui.btnFlowUp.addEventListener('click', () => {
-        if (this.state === this.config.STATES.PLAYING) {
-          this.water.adjustFlow(this.config.WATER.FLOW_STEP);
-          this.tutorial.notifyPlayerAction();
-          this._updateHUD();
-        }
-      });
-      this.ui.btnSiphonToggle.addEventListener('click', () => {
-        if (this.state === this.config.STATES.PLAYING) {
-          this.water.toggleSiphon();
-          this.tutorial.notifyPlayerAction();
-          this._updateHUD();
-        }
-      });
-      this.ui.btnSiphonNext.addEventListener('click', () => {
-        if (this.state === this.config.STATES.PLAYING) {
-          this.water.cycleSiphon();
-          this.tutorial.notifyPlayerAction();
           this._updateHUD();
         }
       });
@@ -431,14 +478,19 @@
       for (let i = 0; i < vessels.length; i++) {
         const node = this.vesselHudNodes[i];
         if (node) {
-          this._syncVesselHUD(vessels[i], node.textEl, node.barEl, node.tickEl);
+          this._syncVesselHUD(vessels[i], node);
         }
       }
 
-      const siphon = this.water.getSelectedSiphon();
-      this.ui.hudSiphonName.textContent = siphon.label.toUpperCase();
-      this.ui.hudSiphonFlow.textContent = `${Math.round(siphon.flowRate * 100)}%`;
-      this.ui.btnSiphonToggle.textContent = siphon.active ? 'ON' : 'OFF';
+      const siphons = this.environment.siphons;
+      for (let i = 0; i < siphons.length; i++) {
+        const node = this.siphonHudNodes[i];
+        if (!node) continue;
+        const s = siphons[i];
+        node.pill.classList.toggle('selected', this.water.selectedIndex === i);
+        node.flowEl.textContent = `${Math.round(s.flowRate * 100)}%`;
+        node.btnToggle.textContent = s.active ? 'ON' : 'OFF';
+      }
 
       const secs = Math.ceil(Math.max(0, this.timeRemaining));
       this.ui.hudTimer.textContent = `${secs}s`;
@@ -470,14 +522,20 @@
       }
     }
 
-    _syncVesselHUD(vessel, textEl, barEl, tickEl) {
+    _syncVesselHUD(vessel, node) {
       const curPct = Math.round(vessel.fill * 100);
       const tgtPct = Math.round(vessel.target * 100);
-      textEl.textContent = `${curPct}% / ${tgtPct}%`;
-      textEl.classList.toggle('matched', vessel.matched);
-      barEl.style.width = `${curPct}%`;
-      barEl.classList.toggle('matched', vessel.matched);
-      tickEl.style.left = `${tgtPct}%`;
+      node.textEl.textContent = `${curPct}% / ${tgtPct}%`;
+      node.textEl.classList.toggle('matched', vessel.matched);
+      node.barEl.style.width = `${curPct}%`;
+      node.barEl.classList.toggle('matched', vessel.matched);
+      node.tickEl.style.left = `${tgtPct}%`;
+
+      if (node.trendEl) {
+        const trend = vessel.trend || 'steady';
+        node.trendEl.textContent = trend === 'up' ? '▲' : (trend === 'down' ? '▼' : '●');
+        node.trendEl.className = `hud-trend ${trend}`;
+      }
     }
 
     _loop(timestamp) {
@@ -553,18 +611,13 @@
       hudVitality: document.getElementById('hud-vitality'),
       hudGate: document.getElementById('hud-gate'),
       hudVessels: document.getElementById('hud-vessels'),
-      hudSiphonName: document.getElementById('hud-siphon-name'),
-      hudSiphonFlow: document.getElementById('hud-siphon-flow'),
+      hudSiphons: document.getElementById('hud-siphons'),
       hudTutorial: document.getElementById('hud-tutorial'),
       tutorialStep: document.getElementById('tutorial-step'),
       tutorialText: document.getElementById('tutorial-text'),
       btnTutorialHide: document.getElementById('btn-tutorial-hide'),
       btnTips: document.getElementById('btn-tips'),
       hudFeedback: document.getElementById('hud-feedback'),
-      btnFlowDown: document.getElementById('btn-flow-down'),
-      btnFlowUp: document.getElementById('btn-flow-up'),
-      btnSiphonToggle: document.getElementById('btn-siphon-toggle'),
-      btnSiphonNext: document.getElementById('btn-siphon-next'),
       menuOverlay: document.getElementById('menu-overlay'),
       pauseOverlay: document.getElementById('pause-overlay'),
       winOverlay: document.getElementById('win-overlay'),

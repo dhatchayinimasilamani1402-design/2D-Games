@@ -156,16 +156,26 @@
       }
       this.nearIndex = closestIdx;
 
-      // Held keyboard flow adjustment (Q / E or - / +)
+      // Held keyboard flow adjustment (Q / E or - / + for selected siphon)
       const adjustDir = input.getFlowAdjustDirection();
       if (adjustDir !== 0) {
         this.adjustFlow(adjustDir * this.cfg.FLOW_HOLD_RATE * dt, this.selectedIndex);
       }
 
+      // Simultaneous dual-siphon hotkeys (Z/X for Siphon 1, C/V for Siphon 2)
+      if (typeof input.getDualSiphonDirections === 'function') {
+        const dualDirs = input.getDualSiphonDirections();
+        for (let idx = 0; idx < dualDirs.length; idx++) {
+          if (dualDirs[idx] !== 0 && this.env.siphons[idx]) {
+            this.adjustFlow(dualDirs[idx] * this.cfg.FLOW_HOLD_RATE * dt, idx);
+          }
+        }
+      }
+
       this.updateHover(input.pointer.x, input.pointer.y);
       this._syncLinkFlows();
 
-      // Compute incoming water for each vessel weighted by total incoming link capacity
+      // Compute independent incoming water for each vessel weighted by incoming link capacity
       const inflows = this.env.vessels.map(() => 0);
       const totalWeights = this.env.vessels.map(() => 0);
       for (const link of this.env.hyphaeLinks) {
@@ -178,11 +188,16 @@
       for (let i = 0; i < this.env.vessels.length; i++) {
         const vessel = this.env.vessels[i];
         const normWeight = Math.max(1, totalWeights[i]);
-        const netInflow = (inflows[i] / normWeight) * this.cfg.MAX_INFLOW_RATE;
+        const maxInflow = vessel.maxInflowRate !== undefined ? vessel.maxInflowRate : this.cfg.MAX_INFLOW_RATE;
+        const drainRate = vessel.drainRate !== undefined ? vessel.drainRate : this.cfg.VESSEL_DRAIN_RATE;
+
+        const netInflow = (inflows[i] / normWeight) * maxInflow;
         vessel.inflow = netInflow;
 
-        // Water level rises with siphon flow and gently drains via soil seepage
-        const netRate = netInflow - this.cfg.VESSEL_DRAIN_RATE;
+        // Independent water-level tracking against each vessel's seepage rate
+        const netRate = netInflow - drainRate;
+        vessel.netRate = netRate;
+        vessel.trend = netRate > 0.004 ? 'up' : (netRate < -0.004 ? 'down' : 'steady');
         vessel.fill = Math.max(0, Math.min(1, vessel.fill + netRate * dt));
 
         // Smooth visual displayFill interpolation

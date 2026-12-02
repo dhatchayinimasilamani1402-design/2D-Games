@@ -159,7 +159,7 @@
     }
 
     /**
-     * Held flow adjustment direction (-1 decrease, 0 idle, +1 increase).
+     * Held flow adjustment direction (-1 decrease, 0 idle, +1 increase) for selected siphon.
      * @returns {number}
      */
     getFlowAdjustDirection() {
@@ -171,6 +171,22 @@
         dir -= 1;
       }
       return dir;
+    }
+
+    /**
+     * Simultaneous dual-siphon adjustments:
+     * Index 0 (Siphon 1): Z (-), X (+)
+     * Index 1 (Siphon 2): C (-), V (+)
+     * @returns {[number, number]}
+     */
+    getDualSiphonDirections() {
+      let d0 = 0;
+      let d1 = 0;
+      if (this.keys.has('KeyX')) d0 += 1;
+      if (this.keys.has('KeyZ')) d0 -= 1;
+      if (this.keys.has('KeyV')) d1 += 1;
+      if (this.keys.has('KeyC')) d1 -= 1;
+      return [d0, d1];
     }
 
     /**

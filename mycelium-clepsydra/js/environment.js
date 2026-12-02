@@ -170,6 +170,8 @@
         ...v,
         displayFill: v.fill,
         inflow: 0,
+        netRate: 0,
+        trend: 'steady',
         matched: false,
         bubbles: []
       }));

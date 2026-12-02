@@ -582,13 +582,14 @@
           ctx.stroke();
         }
 
-        // Current vs Target Water-Level Readout above/below vessel
+        // Current vs Target Water-Level Readout + flow trend above/below vessel
         const curPct = Math.round(v.fill * 100);
         const tgtPct = Math.round(v.target * 100);
+        const trendIcon = v.trend === 'up' ? ' ▲' : (v.trend === 'down' ? ' ▼' : ' ●');
         ctx.textAlign = 'center';
         ctx.font = '700 11px "Segoe UI", sans-serif';
         ctx.fillStyle = v.matched ? '#86efac' : '#e0f2fe';
-        ctx.fillText(`${v.label}: ${curPct}% / ${tgtPct}%`, v.x, top - 10);
+        ctx.fillText(`${v.label}: ${curPct}% / ${tgtPct}%${trendIcon}`, v.x, top - 10);
 
         if (v.matched) {
           ctx.fillStyle = '#4ade80';

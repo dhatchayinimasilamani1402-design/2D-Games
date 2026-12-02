@@ -272,6 +272,28 @@ body {
   pointer-events: auto;
 }
 
+.siphon-controls.selected {
+  border-color: rgba(59, 244, 213, 0.72);
+  box-shadow: 0 0 12px rgba(59, 244, 213, 0.22);
+}
+
+.hud-trend {
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.hud-trend.up {
+  color: #6be5ff;
+}
+
+.hud-trend.down {
+  color: #fbbf24;
+}
+
+.hud-trend.steady {
+  color: #4ade80;
+}
+
 .hud-actions {
   display: flex;
   gap: 8px;
