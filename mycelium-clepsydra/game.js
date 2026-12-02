@@ -286,7 +286,7 @@
       if (this.ui.menuObjective) {
         if (this.currentLevelId === 5) {
           this.ui.menuObjective.textContent =
-            'Level 5 Objective: Balance 5 Ancient Clepsydras (60L–150L capacities: 74%, 46%, 62%, 56%, 80%) using 4 Siphons (Z/X, C/V, B/N, ,/.) & 4 Diverter Valves!';
+            'Level 5 Objective: Master 5 varied Clepsydras (115s limit, max 5 mistakes), dodge Red/Amber/Cyan barriers & 5 spore hazards, and sync 1:West → 2:East → 3:Grand Gate in Cyan Phase!';
         } else if (this.currentLevelId === 4) {
           this.ui.menuObjective.textContent =
             'Level 4 Objective: Redirect water across 4 Vessels (A 68%, B 44%, C 58%, D 74%), dodge barrier combos, and breach 1:West → 2:East → 3:Abyssal Nexus in sequence!';
@@ -592,6 +592,9 @@
       this.gates.outcome = null;
       this.gates.vitality = Math.max(2, Math.min(this.config.PLAYER.MAX_VITALITY, 2));
       this.gates.invulnTimer = 1.6;
+      if (this.gates.maxMistakes > 0) {
+        this.gates.mistakes = Math.min(this.gates.mistakes, Math.max(0, this.gates.maxMistakes - 2));
+      }
       if (this.timeRemaining < 15) {
         this.timeRemaining = 15;
       }
@@ -746,7 +749,7 @@
         }
         if (this.ui.loseTip) {
           if (this.currentLevelId === 5) {
-            this.ui.loseTip.textContent = 'Tip: Compact Clepsydras (60L/75L) react rapidly while 150L Clepsydra III shifts slowly—tune Siphons 1–4 & 4 Diverters simultaneously!';
+            this.ui.loseTip.textContent = 'Tip: Avoid vessel overflows/dry-outs (-3s & 1 mistake toward the 5-mistake limit), wait for Cyan Phase, and sync 1:West → 2:East → 3:Grand Gate within 22s!';
           } else if (this.currentLevelId === 3) {
             this.ui.loseTip.textContent = 'Tip: Steady Siphon W near ~42% and Siphon E near ~32%, wait for Cyan Phase + Red Barrier drop, and avoid dead-end alcoves!';
           } else if (this.currentLevelId === 2 && this.gates.incorrectGateOpenings > 0) {
@@ -818,11 +821,15 @@
         this._setCachedText('score', this.ui.hudScore, `${this.scoring.liveScore}`);
       }
 
-      const vitText = `${this.gates.vitality} / ${this.config.PLAYER.MAX_VITALITY}`;
+      const vitText = this.gates.maxMistakes > 0
+        ? `${this.gates.vitality}/${this.config.PLAYER.MAX_VITALITY} · M:${this.gates.mistakes}/${this.gates.maxMistakes}`
+        : `${this.gates.vitality} / ${this.config.PLAYER.MAX_VITALITY}`;
       if (this._hudCache.vit !== vitText) {
         this._hudCache.vit = vitText;
         this.ui.hudVitality.textContent = vitText;
-        this.ui.hudVitality.classList.toggle('danger', this.gates.vitality === 1);
+        const vitDanger = this.gates.vitality === 1 ||
+          (this.gates.maxMistakes > 0 && this.gates.mistakes >= this.gates.maxMistakes - 1);
+        this.ui.hudVitality.classList.toggle('danger', vitDanger);
       }
 
       if (this.gates.gatesList.length > 1) {

@@ -147,18 +147,36 @@
         };
       }
       if (this.levelId === 5) {
-        const gate = gatesOrGate.gate || gatesOrGate;
-        if (gate.open) {
+        const gates = gatesOrGate.gatesList || [];
+        const cp = gatesOrGate.colorPhase;
+        const nextGate = gates.find((g) => !g.breached) || gates[0];
+        const breachedCount = gates.filter((g) => g.breached).length;
+
+        if (nextGate && nextGate.vesselsMatched && nextGate.prereqMet && cp && cp.enabled && cp.current !== 'cyan') {
           return {
-            stepLabel: 'OBJ 2 / 2',
-            text: 'All 5 Ancient Clepsydras balanced! Race into the Grand Clepsydra Gate while levels hold!',
-            target: { x: gate.x, y: gate.y, r: 60, label: 'ENTER TEMPLE GATE' }
+            stepLabel: 'WAIT PHASE',
+            text: `Clepsydras ready for ${nextGate.label}! Hold all 5 steady — unlocks in CYAN (${cp.timer.toFixed(1)}s)!`,
+            target: null
+          };
+        }
+        if (breachedCount === 2 && nextGate) {
+          return {
+            stepLabel: 'OBJ 3 / 3',
+            text: `Altar Seals synced! Keep all 5 Clepsydras balanced, dodge the Red Gate Beam & enter ${nextGate.label} (${gatesOrGate.syncTimer.toFixed(1)}s)!`,
+            target: nextGate.open ? { x: nextGate.x, y: nextGate.y, r: 58, label: 'GRAND GATE!' } : null
+          };
+        }
+        if (breachedCount === 1 && nextGate) {
+          return {
+            stepLabel: 'OBJ 2 / 3',
+            text: `West Seal breached! Match Clepsydras IV (56%) & V (80%) and breach ${nextGate.label} in CYAN (${gatesOrGate.syncTimer.toFixed(1)}s)!`,
+            target: nextGate.open ? { x: nextGate.x, y: nextGate.y, r: 52, label: 'BREACH 2:EAST' } : null
           };
         }
         return {
-          stepLabel: 'OBJ 1 / 2',
-          text: 'Balance 5 Clepsydras (60L–150L: 74%, 46%, 62%, 56%, 80%) via 4 Siphons (Z/X, C/V, B/N, ,/.) & 4 Altar Valves (Click/F)!',
-          target: null
+          stepLabel: 'OBJ 1 / 3',
+          text: 'Balance Clepsydras I–V (74/46/62/56/80%), dodge Red/Amber/Cyan barriers & breach 1:W → 2:E → 3:G in 115s!',
+          target: nextGate && nextGate.open ? { x: nextGate.x, y: nextGate.y, r: 52, label: 'BREACH 1:WEST' } : null
         };
       }
 

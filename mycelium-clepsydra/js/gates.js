@@ -83,6 +83,8 @@
       this.vitality = this.config.PLAYER.MAX_VITALITY;
       this.invulnTimer = 0;
       this.mistakes = 0;
+      this.maxMistakes = this.levelDef?.maxMistakes || 0;
+      this.extremeTimePenalty = this.levelDef?.extremeTimePenalty || 0;
       this.incorrectGateOpenings = 0;
       this.timingPenalties = 0;
       this.timePenaltyTotal = 0;
@@ -92,9 +94,10 @@
       this.emptyWarned = {};
 
       const hasSequential = this.gatesList.some((g) => g.requiresGateIds.length > 0);
+      const seqLabels = this.gatesList.map((g) => g.shortLabel || g.label).join(' → ');
       this.feedback = {
         text: hasSequential
-          ? `Sequential Gates: Match Vessels & breach 1:West → 2:East → 3:Nexus within ${this.syncWindowMax}s sync!`
+          ? `Sequential Gates: Match Vessels & breach ${seqLabels} within ${this.syncWindowMax}s sync!`
           : (this.gatesList.length > 1
             ? `Dual Gates: Balance each lane’s vessel to open its Gate, then breach both within ${this.syncWindowMax}s!`
             : 'Balance Vessel A & Vessel B water levels to unlock the Gate.'),
@@ -159,6 +162,19 @@
       return this.outcome;
     }
 
+    /** Check if cumulative structural mistakes exceeded optional level cap. */
+    _checkMistakeLimit() {
+      if (this.outcome || this.maxMistakes <= 0) return false;
+      if (this.mistakes >= this.maxMistakes) {
+        this.outcome = {
+          result: 'lost',
+          reason: `Resonance shattered (${this.mistakes}/${this.maxMistakes} mistakes)! Overflows, barriers, or gate fouls broke the Clepsydra seal.`
+        };
+        return true;
+      }
+      return false;
+    }
+
     /** Apply vitality penalty for hazards or incorrect gate openings. */
     _applyMistakePenalty(message, popupPos, popupLabel) {
       if (this.invulnTimer > 0) return;
@@ -179,7 +195,9 @@
             ? 'Gate destabilized from repeated incorrect gate openings and spore hits!'
             : 'Your spore-runner was overwhelmed by Dormant Spore Dead-Ends!'
         };
+        return;
       }
+      this._checkMistakeLimit();
     }
 
     /** Resolve circle vs axis-aligned rectangle collision; returns true if overlapped. */
@@ -357,19 +375,24 @@
         }
       }
 
-      // 3. Vessel extreme mistake warnings (overflow or empty)
+      // 3. Vessel extreme mistake warnings (overflow or empty) + optional time/mistake limit penalty
       for (let i = 0; i < this.env.vessels.length; i++) {
         const v = this.env.vessels[i];
         if (v.fill >= 0.985) {
           if (!this.overflowWarned[i]) {
             this.overflowWarned[i] = true;
             this.mistakes += 1;
+            if (this.extremeTimePenalty > 0) {
+              this.applyTimePenalty(this.extremeTimePenalty);
+            }
+            const penTag = this.extremeTimePenalty > 0 ? ` (-${this.extremeTimePenalty}s)` : '';
             this.pushFeedback(
-              `${v.label} overflowing! Decrease siphon flow.`,
+              `${v.label} overflowing${penTag}! Decrease siphon flow.`,
               'warn',
               { x: v.x, y: v.y - v.height * 0.5 },
-              'OVERFLOW!'
+              this.extremeTimePenalty > 0 ? `OVERFLOW! -${this.extremeTimePenalty}s` : 'OVERFLOW!'
             );
+            if (this._checkMistakeLimit()) return this.outcome;
           }
         } else if (v.fill < 0.92) {
           this.overflowWarned[i] = false;
@@ -379,12 +402,17 @@
           if (!this.emptyWarned[i]) {
             this.emptyWarned[i] = true;
             this.mistakes += 1;
+            if (this.extremeTimePenalty > 0) {
+              this.applyTimePenalty(this.extremeTimePenalty);
+            }
+            const penTag = this.extremeTimePenalty > 0 ? ` (-${this.extremeTimePenalty}s)` : '';
             this.pushFeedback(
-              `${v.label} ran dry! Increase siphon flow.`,
+              `${v.label} ran dry${penTag}! Increase siphon flow.`,
               'warn',
               { x: v.x, y: v.y - v.height * 0.5 },
-              'DRY VESSEL!'
+              this.extremeTimePenalty > 0 ? `DRY VESSEL! -${this.extremeTimePenalty}s` : 'DRY VESSEL!'
             );
+            if (this._checkMistakeLimit()) return this.outcome;
           }
         } else if (v.fill > 0.08) {
           this.emptyWarned[i] = false;
@@ -522,9 +550,11 @@
               this.outcome = {
                 result: 'won',
                 lastGate: gate,
-                reason: this.gatesList.length >= 3
-                  ? 'All 3 sequential Deep Hyphae gates synchronized in time!'
-                  : 'Both Emerald and Amber Gates synchronized in time!'
+                reason: this.levelDef?.id === 5
+                  ? 'All 3 Ancient Clepsydra gates synchronized in Cyan resonance — Championship Complete!'
+                  : (this.gatesList.length >= 3
+                    ? 'All 3 sequential Deep Hyphae gates synchronized in time!'
+                    : 'Both Emerald and Amber Gates synchronized in time!')
               };
               return this.outcome;
             }

@@ -1,5 +1,5 @@
 /**
- * Level 5 definition: The Ancient Clepsydra (Phase 22 – Ultimate Water Challenge).
+ * Level 5 definition: The Ancient Clepsydra (Phase 23 – Ultimate Barrier & Hazard Challenge).
  */
 window.HyphaeRush = window.HyphaeRush || {};
 window.HyphaeRush.LEVELS = window.HyphaeRush.LEVELS || {};
@@ -7,16 +7,104 @@ window.HyphaeRush.LEVELS = window.HyphaeRush.LEVELS || {};
 window.HyphaeRush.LEVELS[5] = {
   id: 5,
   name: 'The Ancient Clepsydra',
-  subtitle: 'Level 5 · Ultimate Water Challenge',
+  subtitle: 'Level 5 · Ultimate Temple Gauntlet',
   difficulty: 'Championship',
   bgTheme: 'ancient_temple',
   hasIntro: true,
-  timeLimit: 150,
-  parTime: 95,
+  timeLimit: 115,
+  parTime: 75,
   targetTolerance: 0.04,
   dripSpeedMultiplier: 1.55,
-  surgeThreshold: 40,
-  surgeMaxBoost: 0.25,
+  surgeThreshold: 32,
+  surgeMaxBoost: 0.28,
+  maxMistakes: 5,
+  extremeTimePenalty: 3.0,
+  // Faster Red -> Amber -> Cyan gate resonance phase cycling
+  colorPhases: {
+    enabled: true,
+    startPhase: 'amber',
+    order: ['red', 'amber', 'cyan'],
+    durations: {
+      red: 2.1,
+      amber: 1.3,
+      cyan: 3.2
+    }
+  },
+  // Fast-cycling combined Red (damaging), Amber (penalty), and Cyan barrier hazards
+  barriers: [
+    {
+      id: 'b5-red-arch',
+      type: 'red',
+      x: 420,
+      y: 184,
+      width: 120,
+      height: 13,
+      cycleDuration: 2.5,
+      activeRatio: 0.44,
+      phaseOffset: 0.10,
+      transitionWindow: 0.16
+    },
+    {
+      id: 'b5-amber-w',
+      type: 'amber',
+      x: 162,
+      y: 244,
+      width: 14,
+      height: 64,
+      cycleDuration: 2.7,
+      activeRatio: 0.46,
+      phaseOffset: 0.35,
+      transitionWindow: 0.16
+    },
+    {
+      id: 'b5-amber-e',
+      type: 'amber',
+      x: 784,
+      y: 244,
+      width: 14,
+      height: 64,
+      cycleDuration: 2.7,
+      activeRatio: 0.46,
+      phaseOffset: 0.72,
+      transitionWindow: 0.16
+    },
+    {
+      id: 'b5-cyan-mid-w',
+      type: 'cyan',
+      x: 344,
+      y: 316,
+      width: 14,
+      height: 74,
+      cycleDuration: 2.4,
+      activeRatio: 0.48,
+      phaseOffset: 0.18,
+      transitionWindow: 0.16
+    },
+    {
+      id: 'b5-cyan-mid-e',
+      type: 'cyan',
+      x: 602,
+      y: 316,
+      width: 14,
+      height: 74,
+      cycleDuration: 2.4,
+      activeRatio: 0.48,
+      phaseOffset: 0.62,
+      transitionWindow: 0.16
+    },
+    {
+      id: 'b5-red-gate',
+      type: 'red',
+      x: 424,
+      y: 454,
+      width: 112,
+      height: 13,
+      cycleDuration: 2.3,
+      activeRatio: 0.42,
+      phaseOffset: 0.48,
+      transitionWindow: 0.16
+    }
+  ],
   playerStart: { x: 480, y: 156 },
   // Carved ancient fungal temple colonnades & sanctum walkways
   laneWalls: [
@@ -157,31 +245,68 @@ window.HyphaeRush.LEVELS[5] = {
     { fromType: 'junction', fromIdx: 3, toType: 'vessel', toIdx: 0, cpX: 92, cpY: 372, phase: 0.1, siphonIndex: 0, vesselIndex: 0, weight: 0.90, channel: true, diverterIdx: 0, branch: 'left' },
     { fromType: 'junction', fromIdx: 7, toType: 'vessel', toIdx: 0, cpX: 192, cpY: 382, phase: 0.55, siphonIndex: 1, vesselIndex: 0, weight: 0.25, diverterIdx: 4, branch: 'left' },
 
-    { fromType: 'junction', fromIdx: 0, toType: 'vessel', toIdx: 1, cpX: 215, cpY: 315, phase: 0.35, siphonIndex: 0, vesselIndex: 1, weight: 0.35, diverterIdx: 0, branch: 'right', diverterIdx2: 4, branch2: 'left' },
+    { fromType: 'junction', fromIdx: 0, toType: 'vessel', toIdx: 1, cpX: 215, cpY: 315, phase: 0.35, siphonIndex: 0, vesselIndex: 1, weight: 0.35, barrierId: 'b5-amber-w', diverterIdx: 0, branch: 'right', diverterIdx2: 4, branch2: 'left' },
     { fromType: 'junction', fromIdx: 7, toType: 'vessel', toIdx: 1, cpX: 274, cpY: 378, phase: 0.75, siphonIndex: 1, vesselIndex: 1, weight: 0.85, channel: true, diverterIdx: 4, branch: 'left' },
-    { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 1, cpX: 385, cpY: 365, phase: 0.2, siphonIndex: 2, vesselIndex: 1, weight: 0.20, diverterIdx: 5, branch: 'left' },
+    { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 1, cpX: 385, cpY: 365, phase: 0.2, siphonIndex: 2, vesselIndex: 1, weight: 0.20, barrierId: 'b5-cyan-mid-w', diverterIdx: 5, branch: 'left' },
 
     { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 2, cpX: 460, cpY: 318, phase: 0.12, siphonIndex: 1, vesselIndex: 2, weight: 0.65, channel: true, diverterIdx: 4, branch: 'right' },
     { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 2, cpX: 500, cpY: 318, phase: 0.62, siphonIndex: 2, vesselIndex: 2, weight: 0.65, channel: true, diverterIdx: 5, branch: 'left' },
     { fromType: 'junction', fromIdx: 4, toType: 'vessel', toIdx: 2, cpX: 416, cpY: 302, phase: 0.42, siphonIndex: 0, vesselIndex: 2, weight: 0.15, diverterIdx: 0, branch: 'right' },
     { fromType: 'junction', fromIdx: 5, toType: 'vessel', toIdx: 2, cpX: 544, cpY: 302, phase: 0.88, siphonIndex: 3, vesselIndex: 2, weight: 0.15, diverterIdx: 2, branch: 'left' },
 
-    { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 3, cpX: 575, cpY: 365, phase: 0.3, siphonIndex: 1, vesselIndex: 3, weight: 0.20, diverterIdx: 4, branch: 'right' },
+    { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 3, cpX: 575, cpY: 365, phase: 0.3, siphonIndex: 1, vesselIndex: 3, weight: 0.20, barrierId: 'b5-cyan-mid-e', diverterIdx: 4, branch: 'right' },
     { fromType: 'junction', fromIdx: 9, toType: 'vessel', toIdx: 3, cpX: 686, cpY: 378, phase: 0.68, siphonIndex: 2, vesselIndex: 3, weight: 0.85, channel: true, diverterIdx: 5, branch: 'right' },
-    { fromType: 'junction', fromIdx: 2, toType: 'vessel', toIdx: 3, cpX: 745, cpY: 315, phase: 0.92, siphonIndex: 3, vesselIndex: 3, weight: 0.35, diverterIdx: 2, branch: 'left', diverterIdx2: 5, branch2: 'right' },
+    { fromType: 'junction', fromIdx: 2, toType: 'vessel', toIdx: 3, cpX: 745, cpY: 315, phase: 0.92, siphonIndex: 3, vesselIndex: 3, weight: 0.35, barrierId: 'b5-amber-e', diverterIdx: 2, branch: 'left', diverterIdx2: 5, branch2: 'right' },
 
     { fromType: 'junction', fromIdx: 9, toType: 'vessel', toIdx: 4, cpX: 768, cpY: 382, phase: 0.48, siphonIndex: 2, vesselIndex: 4, weight: 0.25, diverterIdx: 5, branch: 'right' },
     { fromType: 'junction', fromIdx: 6, toType: 'vessel', toIdx: 4, cpX: 868, cpY: 372, phase: 0.82, siphonIndex: 3, vesselIndex: 4, weight: 0.90, channel: true, diverterIdx: 2, branch: 'right' }
   ],
-  gate: {
-    x: 480,
-    y: 504,
-    width: 104,
-    height: 50,
-    label: 'GRAND CLEPSYDRA GATE'
-  },
+  // Three sequential and synchronized temple gates with Cyan phase lock
+  gateSyncWindow: 22,
+  gates: [
+    {
+      id: 'gate-temple-west',
+      label: 'WEST ALTAR SEAL',
+      shortLabel: '1:W',
+      sequenceOrder: 1,
+      requiresGateIds: [],
+      x: 193,
+      y: 496,
+      width: 80,
+      height: 44,
+      vesselIndices: [0, 1]
+    },
+    {
+      id: 'gate-temple-east',
+      label: 'EAST ALTAR SEAL',
+      shortLabel: '2:E',
+      sequenceOrder: 2,
+      requiresGateIds: ['gate-temple-west'],
+      x: 767,
+      y: 496,
+      width: 80,
+      height: 44,
+      vesselIndices: [3, 4]
+    },
+    {
+      id: 'gate-temple-grand',
+      label: 'GRAND CLEPSYDRA GATE',
+      shortLabel: '3:G',
+      sequenceOrder: 3,
+      requiresGateIds: ['gate-temple-west', 'gate-temple-east'],
+      x: 480,
+      y: 506,
+      width: 102,
+      height: 48,
+      vesselIndices: [0, 1, 2, 3, 4]
+    }
+  ],
+  // Five spore dead-ends & patrolling hazards across temple vaults
   deadEnds: [
-    { id: 'deadend-temple-w', x: 235, y: 252, radius: 18, pulse: 0.4 },
-    { id: 'deadend-temple-e', x: 725, y: 252, radius: 18, pulse: 2.1 }
+    { id: 'deadend-t-nw', x: 68, y: 266, radius: 17, pulse: 0.4 },
+    { id: 'deadend-t-ne', x: 892, y: 266, radius: 17, pulse: 2.1 },
+    { id: 'deadend-t-pw', x: 226, y: 248, radius: 16, pulse: 0.8, patrol: { axis: 'x', range: 34, speed: 2.25, phase: 0 } },
+    { id: 'deadend-t-pe', x: 734, y: 248, radius: 16, pulse: 1.9, patrol: { axis: 'x', range: 34, speed: 2.25, phase: 3.14 } },
+    { id: 'deadend-t-pc', x: 480, y: 434, radius: 15, pulse: 2.7, patrol: { axis: 'x', range: 58, speed: 2.4, phase: 0.7 } }
   ]
 };
