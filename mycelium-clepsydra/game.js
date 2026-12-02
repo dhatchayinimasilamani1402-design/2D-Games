@@ -370,7 +370,7 @@
 
     _startCompletionAnimation(outcome) {
       this.state = this.config.STATES.COMPLETING;
-      const gate = this.gates.gate;
+      const gate = outcome.lastGate || this.gates.gate;
       const colors = ['#4ade80', '#3bf4d5', '#ffbe4d', '#a7fff0'];
       const sparks = [];
       for (let i = 0; i < 36; i++) {
@@ -500,10 +500,29 @@
       this.ui.hudVitality.textContent = `${this.gates.vitality} / ${this.config.PLAYER.MAX_VITALITY}`;
       this.ui.hudVitality.classList.toggle('danger', this.gates.vitality === 1);
 
-      const gateOpen = this.gates.gate.open;
-      this.ui.hudGate.textContent = gateOpen ? 'OPEN' : 'LOCKED';
-      this.ui.hudGate.classList.toggle('matched', gateOpen);
-      this.ui.hudGate.classList.toggle('warn', !gateOpen);
+      if (this.gates.gatesList.length > 1) {
+        if (this.gates.syncActive) {
+          this.ui.hudGate.textContent = `SYNC ${this.gates.syncTimer.toFixed(1)}s`;
+          this.ui.hudGate.classList.toggle('matched', this.gates.syncTimer > 4);
+          this.ui.hudGate.classList.toggle('danger', this.gates.syncTimer <= 4);
+          this.ui.hudGate.classList.remove('warn');
+        } else {
+          const summary = this.gates.gatesList
+            .map((g) => `${g.shortLabel}:${g.breached ? 'SYNC' : (g.open ? 'OPEN' : 'LOCK')}`)
+            .join(' ');
+          const anyOpen = this.gates.gatesList.some((g) => g.open);
+          this.ui.hudGate.textContent = summary;
+          this.ui.hudGate.classList.toggle('matched', anyOpen);
+          this.ui.hudGate.classList.toggle('warn', !anyOpen);
+          this.ui.hudGate.classList.remove('danger');
+        }
+      } else {
+        const gateOpen = this.gates.gate.open;
+        this.ui.hudGate.textContent = gateOpen ? 'OPEN' : 'LOCKED';
+        this.ui.hudGate.classList.toggle('matched', gateOpen);
+        this.ui.hudGate.classList.toggle('warn', !gateOpen);
+        this.ui.hudGate.classList.remove('danger');
+      }
 
       const showTut = this.currentLevelId === 1 && this.state === this.config.STATES.PLAYING;
       const prompt = showTut ? this.tutorial.getCurrentPrompt(this.environment, this.gates.gate) : null;

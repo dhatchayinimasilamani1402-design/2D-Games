@@ -30,7 +30,8 @@
       this._drawFungalRoots(ctx, env);
       this._drawLaneWalls(ctx, env);
       this._drawHyphaeNetwork(ctx, env);
-      this._drawGate(ctx, env, state.gates.gate);
+      this._drawDualGateSyncLink(ctx, env, state.gates);
+      this._drawGates(ctx, env, state.gates);
       this._drawDeadEnds(ctx, env, state.gates.deadEnds);
       this._drawVessels(ctx, env);
       this._drawSiphons(ctx, env, state.water);
@@ -285,19 +286,59 @@
       ctx.closePath();
     }
 
+    _drawDualGateSyncLink(ctx, env, gates) {
+      if (!gates.syncActive || gates.gatesList.length < 2) return;
+      const g1 = gates.gatesList[0];
+      const g2 = gates.gatesList[1];
+      const pulse = 0.65 + 0.35 * Math.sin(env.elapsed * 8);
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(74, 222, 128, ${(0.55 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 4;
+      ctx.shadowColor = '#4ade80';
+      ctx.shadowBlur = 16;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.moveTo(g1.x, g1.y);
+      ctx.quadraticCurveTo((g1.x + g2.x) * 0.5, g1.y - 38, g2.x, g2.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.shadowBlur = 0;
+      ctx.font = '800 12px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = gates.syncTimer <= 4 ? '#fda4af' : '#86efac';
+      ctx.fillText(`SYNC WINDOW: ${gates.syncTimer.toFixed(1)}s`, (g1.x + g2.x) * 0.5, g1.y - 26);
+      ctx.restore();
+    }
+
+    _drawGates(ctx, env, gates) {
+      const list = gates.gatesList || [gates.gate];
+      for (const g of list) {
+        this._drawGate(ctx, env, g);
+      }
+    }
+
     _drawGate(ctx, env, gate) {
       const left = gate.x - gate.width * 0.5;
       const top = gate.y - gate.height * 0.5;
       const isOpen = gate.open;
-      const accent = isOpen ? this.config.COLORS.GATE_OPEN : this.config.COLORS.GATE_LOCKED;
+      const isBreached = gate.breached;
+      const accent = isBreached
+        ? '#3bf4d5'
+        : (isOpen ? this.config.COLORS.GATE_OPEN : this.config.COLORS.GATE_LOCKED);
 
       ctx.save();
-      // Portal interior glow
       const portalGrad = ctx.createRadialGradient(
         gate.x, gate.y, 4,
         gate.x, gate.y, gate.width * 0.65
       );
-      portalGrad.addColorStop(0, isOpen ? 'rgba(74, 222, 128, 0.55)' : 'rgba(245, 158, 11, 0.14)');
+      portalGrad.addColorStop(
+        0,
+        isBreached
+          ? 'rgba(59, 244, 213, 0.65)'
+          : (isOpen ? 'rgba(74, 222, 128, 0.55)' : 'rgba(245, 158, 11, 0.14)')
+      );
       portalGrad.addColorStop(1, 'rgba(8, 15, 25, 0.85)');
 
       ctx.fillStyle = portalGrad;
@@ -310,7 +351,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Sliding mycelial gate bars
       const gap = gate.openProgress * (gate.width * 0.44);
       const halfSpan = gate.width * 0.44 - gap;
       if (halfSpan > 3) {
@@ -319,15 +359,22 @@
         ctx.fillRect(left + gate.width - 6 - halfSpan, top + 10, halfSpan, gate.height - 20);
       }
 
-      // Gate status label
       ctx.shadowBlur = 0;
-      ctx.font = '700 11px "Segoe UI", sans-serif';
+      ctx.font = '700 10px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = isOpen ? '#dcfce7' : '#fde68a';
-      ctx.fillText(isOpen ? 'GATE OPEN' : 'GATE LOCKED', gate.x, top - 8);
+      const title = gate.label || 'GATE';
+      if (isBreached) {
+        ctx.fillStyle = '#a7fff0';
+        ctx.fillText(`${title} · SYNCED`, gate.x, top - 8);
+      } else if (isOpen) {
+        ctx.fillStyle = '#dcfce7';
+        ctx.fillText(`${title} · OPEN`, gate.x, top - 8);
+      } else {
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(`${title} · LOCKED`, gate.x, top - 8);
+      }
 
-      // Gate timing stability bar when open
-      if (isOpen) {
+      if (isOpen && !isBreached) {
         const barW = gate.width - 14;
         const barX = left + 7;
         const barY = top + gate.height + 7;

@@ -42,8 +42,8 @@ window.HyphaeRush.LEVELS[2] = {
       id: 'vessel-a',
       label: 'Vessel A',
       shortLabel: 'A',
-      x: 185,
-      y: 445,
+      x: 145,
+      y: 440,
       width: 68,
       height: 94,
       fill: 0.30,
@@ -55,8 +55,8 @@ window.HyphaeRush.LEVELS[2] = {
       id: 'vessel-b',
       label: 'Vessel B',
       shortLabel: 'B',
-      x: 785,
-      y: 445,
+      x: 815,
+      y: 440,
       width: 68,
       height: 94,
       fill: 0.68,
@@ -70,7 +70,7 @@ window.HyphaeRush.LEVELS[2] = {
     // Left lane active water feed -> Vessel A
     { fromType: 'siphon', fromIdx: 0, toType: 'junction', toIdx: 0, cpX: 240, cpY: 135, phase: 0.0, siphonIndex: 0, weight: 1.0 },
     { fromType: 'siphon', fromIdx: 0, toType: 'junction', toIdx: 1, cpX: 90, cpY: 215, phase: 0.4, siphonIndex: 0, weight: 1.0 },
-    { fromType: 'junction', fromIdx: 1, toType: 'vessel', toIdx: 0, cpX: 135, cpY: 365, phase: 0.2, siphonIndex: 0, vesselIndex: 0, weight: 1.0 },
+    { fromType: 'junction', fromIdx: 1, toType: 'vessel', toIdx: 0, cpX: 115, cpY: 365, phase: 0.2, siphonIndex: 0, vesselIndex: 0, weight: 1.0 },
     // Cross-lane hyphae bridge (connects Left & Right networks visually/energetically through the spine)
     { fromType: 'junction', fromIdx: 0, toType: 'junction', toIdx: 2, cpX: 415, cpY: 195, phase: 0.5, siphonIndex: 0, weight: 0.75 },
     { fromType: 'junction', fromIdx: 2, toType: 'junction', toIdx: 4, cpX: 575, cpY: 235, phase: 0.15, siphonIndex: 0, weight: 0.6 },
@@ -81,14 +81,32 @@ window.HyphaeRush.LEVELS[2] = {
     { fromType: 'siphon', fromIdx: 1, toType: 'junction', toIdx: 4, cpX: 750, cpY: 185, phase: 0.65, siphonIndex: 1, weight: 0.8 },
     { fromType: 'junction', fromIdx: 5, toType: 'vessel', toIdx: 1, cpX: 845, cpY: 365, phase: 0.85, siphonIndex: 1, vesselIndex: 1, weight: 1.0 }
   ],
-  gate: {
-    x: 480,
-    y: 486,
-    width: 96,
-    height: 54
-  },
+  // Independent gates for Lane 1 (Emerald) and Lane 2 (Amber) with a 14s Dual-Gate Sync Window
+  gateSyncWindow: 14,
+  gates: [
+    {
+      id: 'gate-left',
+      label: 'EMERALD GATE',
+      shortLabel: 'L',
+      x: 295,
+      y: 492,
+      width: 88,
+      height: 50,
+      vesselIndices: [0]
+    },
+    {
+      id: 'gate-right',
+      label: 'AMBER GATE',
+      shortLabel: 'R',
+      x: 665,
+      y: 492,
+      width: 88,
+      height: 50,
+      vesselIndices: [1]
+    }
+  ],
   deadEnds: [
     { id: 'deadend-l-pocket', x: 355, y: 283, radius: 20, pulse: 0.4 },
-    { id: 'deadend-r-pocket', x: 675, y: 420, radius: 20, pulse: 2.1 }
+    { id: 'deadend-r-pocket', x: 688, y: 220, radius: 18, pulse: 2.1 }
   ]
 };

@@ -1,6 +1,6 @@
 /**
- * Interactive gate logic, dormant spore dead-ends, collision detection,
- * gate timing stability, mistake feedback popups, and win/lose conditions.
+ * Interactive single & dual gate logic, sync timing requirements, incorrect-opening
+ * failure detection, dormant spore dead-ends, collision detection, and win/lose checks.
  */
 (function (ns) {
   'use strict';
@@ -17,25 +17,44 @@
       this.reset();
     }
 
-    /** Load gate & dead-end geometry from a level definition. */
+    /** Load gate(s) & dead-end geometry from a level definition. */
     loadLevel(levelDef) {
       this.levelDef = levelDef || null;
       this.reset();
     }
 
-    /** Reset gate state, spore dead-ends, player vitality, and feedback state. */
+    /** Reset gate states, sync timer, spore dead-ends, vitality, and feedback state. */
     reset() {
-      const gateDef = this.levelDef?.gate || { x: 480, y: 478, width: 96, height: 54 };
-      this.gate = {
-        x: gateDef.x,
-        y: gateDef.y,
-        width: gateDef.width,
-        height: gateDef.height,
+      const defaultVesselIndices = this.env.vessels.map((_, i) => i);
+      const gateDefs = this.levelDef?.gates
+        ? this.levelDef.gates
+        : [
+            {
+              id: 'gate-main',
+              label: 'MYCELIAL GATE',
+              shortLabel: 'G',
+              ...(this.levelDef?.gate || { x: 480, y: 478, width: 96, height: 54 }),
+              vesselIndices: defaultVesselIndices
+            }
+          ];
+
+      this.gatesList = gateDefs.map((g) => ({
+        ...g,
+        vesselIndices: g.vesselIndices || defaultVesselIndices,
         open: false,
+        breached: false,
         openProgress: 0,
         lockedFlash: 0,
-        stability: 0
-      };
+        stability: 0,
+        wasOpen: false
+      }));
+
+      // Keep primary `this.gate` reference for single-gate compatibility
+      this.gate = this.gatesList[0];
+
+      this.syncWindowMax = this.levelDef?.gateSyncWindow || 0;
+      this.syncTimer = 0;
+      this.syncActive = false;
 
       const deadEndDef = this.levelDef?.deadEnds || [
         { id: 'deadend-west', x: 105, y: 320, radius: 26, pulse: 0.0 },
@@ -47,17 +66,16 @@
       this.vitality = this.config.PLAYER.MAX_VITALITY;
       this.invulnTimer = 0;
       this.mistakes = 0;
+      this.incorrectGateOpenings = 0;
       this.overflowWarned = {};
       this.emptyWarned = {};
-      this.wasGateOpen = false;
 
-      const count = this.env.vessels.length;
       this.feedback = {
-        text: count > 2
-          ? 'Split Mycelium: Balance all 3 vessels across both lanes to unlock the Gate!'
+        text: this.gatesList.length > 1
+          ? 'Dual Gates: Balance each lane’s vessel to open its Gate, then breach both within 14s!'
           : 'Balance Vessel A & Vessel B water levels to unlock the Gate.',
         tone: 'info',
-        timer: 4.5
+        timer: 4.8
       };
       this.screenFlash = { color: 'rgba(244, 63, 94, 0)', alpha: 0 };
       this.popups = [];
@@ -90,9 +108,32 @@
       if (this.outcome) return this.outcome;
       this.outcome = {
         result: 'lost',
-        reason: 'Time expired! The underground fungal canopy sealed before you reached the Gate.'
+        reason: 'Time expired! The underground fungal canopy sealed before you completed the run.'
       };
       return this.outcome;
+    }
+
+    /** Apply vitality penalty for hazards or incorrect gate openings. */
+    _applyMistakePenalty(message, popupPos, popupLabel) {
+      if (this.invulnTimer > 0) return;
+      this.vitality = Math.max(0, this.vitality - 1);
+      this.mistakes += 1;
+      this.invulnTimer = this.config.PLAYER.INVULN_DURATION;
+      this.pushFeedback(
+        `${message} Vitality ${this.vitality}/${this.config.PLAYER.MAX_VITALITY}.`,
+        'danger',
+        popupPos,
+        popupLabel
+      );
+
+      if (this.vitality <= 0) {
+        this.outcome = {
+          result: 'lost',
+          reason: this.incorrectGateOpenings > 0
+            ? 'Gate destabilized from repeated incorrect gate openings and spore hits!'
+            : 'Your spore-runner was overwhelmed by Dormant Spore Dead-Ends!'
+        };
+      }
     }
 
     /** Resolve circle vs axis-aligned rectangle collision; returns true if overlapped. */
@@ -136,17 +177,14 @@
     }
 
     /**
-     * Update gate open condition, stability margin, vessel warnings, collisions, and win/lose checks.
-     * @returns {{ result: string, reason: string } | null}
+     * Update gate open conditions, dual-gate sync timer, collisions, and win/lose checks.
+     * @returns {{ result: string, reason: string, lastGate?: object } | null}
      */
     update(dt, player) {
       if (this.outcome) return this.outcome;
 
       if (this.invulnTimer > 0) {
         this.invulnTimer = Math.max(0, this.invulnTimer - dt);
-      }
-      if (this.gate.lockedFlash > 0) {
-        this.gate.lockedFlash = Math.max(0, this.gate.lockedFlash - dt * 2.5);
       }
       if (this.feedback.timer > 0) {
         this.feedback.timer = Math.max(0, this.feedback.timer - dt);
@@ -162,39 +200,73 @@
         if (p.life <= 0) this.popups.splice(i, 1);
       }
 
-      // 1. Gate opens ONLY when all vessel levels match their targets
-      const allMatched = this.env.vessels.every((v) => v.matched);
-      this.gate.open = allMatched;
-      const targetProgress = allMatched ? 1 : 0;
-      this.gate.openProgress += (targetProgress - this.gate.openProgress) * Math.min(1, dt * 8);
-
-      // Compute gate balance stability (1 = dead-center target, 0 = at edge of tolerance)
+      // 1. Update each independent gate's open condition & stability margin
       const tol = this.config.WATER.TARGET_TOLERANCE;
-      let minStability = 1;
-      for (const v of this.env.vessels) {
-        const ratio = Math.max(0, 1 - Math.abs(v.fill - v.target) / tol);
-        minStability = Math.min(minStability, ratio);
-      }
-      this.gate.stability = allMatched ? minStability : 0;
+      for (const gate of this.gatesList) {
+        if (gate.lockedFlash > 0) {
+          gate.lockedFlash = Math.max(0, gate.lockedFlash - dt * 2.5);
+        }
 
-      if (allMatched && !this.wasGateOpen) {
-        this.pushFeedback(
-          'Vessels balanced! The Mycelial Gate is OPEN — enter before water levels drift!',
-          'success',
-          { x: this.gate.x, y: this.gate.y - 20 },
-          'GATE OPEN!'
-        );
-      } else if (!allMatched && this.wasGateOpen) {
-        this.pushFeedback(
-          'Water balance lost — the Mycelial Gate has sealed!',
-          'warn',
-          { x: this.gate.x, y: this.gate.y - 20 },
-          'GATE SEALED'
-        );
-      }
-      this.wasGateOpen = allMatched;
+        const matchedAll = gate.vesselIndices.every((idx) => this.env.vessels[idx]?.matched);
+        gate.open = gate.breached || matchedAll;
 
-      // 2. Vessel extreme mistake warnings (overflow or empty)
+        const targetProgress = gate.open ? 1 : 0;
+        gate.openProgress += (targetProgress - gate.openProgress) * Math.min(1, dt * 8);
+
+        let minStability = 1;
+        for (const idx of gate.vesselIndices) {
+          const v = this.env.vessels[idx];
+          if (!v) continue;
+          const ratio = Math.max(0, 1 - Math.abs(v.fill - v.target) / tol);
+          minStability = Math.min(minStability, ratio);
+        }
+        gate.stability = gate.open ? minStability : 0;
+
+        if (matchedAll && !gate.wasOpen && !gate.breached) {
+          this.pushFeedback(
+            this.gatesList.length > 1
+              ? `${gate.label} is OPEN! Enter it to lock in resonance.`
+              : 'Vessels balanced! The Mycelial Gate is OPEN — enter before water levels drift!',
+            'success',
+            { x: gate.x, y: gate.y - 20 },
+            'GATE OPEN!'
+          );
+        } else if (!matchedAll && gate.wasOpen && !gate.breached) {
+          this.pushFeedback(
+            `${gate.label} sealed — water balance drifted out of target!`,
+            'warn',
+            { x: gate.x, y: gate.y - 20 },
+            'GATE SEALED'
+          );
+        }
+        gate.wasOpen = matchedAll;
+      }
+
+      // 2. Dual-gate Sync Timing countdown once at least one gate (not all) is breached
+      let justExpiredSync = false;
+      if (this.syncActive) {
+        this.syncTimer = Math.max(0, this.syncTimer - dt);
+        if (this.syncTimer <= 0) {
+          // Sync timing failed: reset breached gates and trigger failure penalty
+          this.syncActive = false;
+          justExpiredSync = true;
+          for (const g of this.gatesList) {
+            if (g.breached) {
+              g.breached = false;
+              g.lockedFlash = 1;
+            }
+          }
+          this.incorrectGateOpenings += 1;
+          this._applyMistakePenalty(
+            'Sync window expired! Breach both gates before timing runs out!',
+            { x: 480, y: 440 },
+            'SYNC FAILED! -1'
+          );
+          if (this.outcome) return this.outcome;
+        }
+      }
+
+      // 3. Vessel extreme mistake warnings (overflow or empty)
       for (let i = 0; i < this.env.vessels.length; i++) {
         const v = this.env.vessels[i];
         if (v.fill >= 0.985) {
@@ -228,12 +300,12 @@
         }
       }
 
-      // 3. Solid collision with Lane Walls (dual-lane dividers, shelves, pillars)
+      // 4. Solid collision with Lane Walls
       for (const wall of this.env.laneWalls) {
         this._resolveCircleRect(player, wall.x, wall.y, wall.width, wall.height, 0.3);
       }
 
-      // 4. Solid collision with glass Water Vessels
+      // 5. Solid collision with glass Water Vessels
       for (const v of this.env.vessels) {
         this._resolveCircleRect(
           player,
@@ -245,7 +317,7 @@
         );
       }
 
-      // 4. Collision with Dormant Spore Dead-Ends
+      // 6. Collision with Dormant Spore Dead-Ends
       for (const spore of this.deadEnds) {
         spore.pulse += dt * 2.6;
         if (spore.hitFlash > 0) {
@@ -266,54 +338,97 @@
           player.vy = ny * 210;
           spore.hitFlash = 1;
 
-          if (this.invulnTimer <= 0) {
-            this.vitality = Math.max(0, this.vitality - 1);
-            this.mistakes += 1;
-            this.invulnTimer = this.config.PLAYER.INVULN_DURATION;
-            this.pushFeedback(
-              `Dormant Spore Dead-End hit! Vitality ${this.vitality}/${this.config.PLAYER.MAX_VITALITY}.`,
-              'danger',
-              { x: spore.x, y: spore.y },
-              'SPORE HIT! -1'
-            );
+          this._applyMistakePenalty(
+            'Dormant Spore Dead-End hit!',
+            { x: spore.x, y: spore.y },
+            'SPORE HIT! -1'
+          );
+          if (this.outcome) return this.outcome;
+        }
+      }
 
-            if (this.vitality <= 0) {
+      // 7. Interactive Gate(s) collision, incorrect-opening failure detection, & Win check
+      for (const gate of this.gatesList) {
+        const gx = gate.x - gate.width * 0.5;
+        const gy = gate.y - gate.height * 0.5;
+
+        if (!gate.open) {
+          const hitLocked = this._resolveCircleRect(player, gx, gy, gate.width, gate.height, 0.58);
+          if (hitLocked) {
+            if (this.gatesList.length > 1) {
+              if (this.invulnTimer <= 0) {
+                this.incorrectGateOpenings += 1;
+                const reqLabels = gate.vesselIndices
+                  .map((idx) => this.env.vessels[idx]?.label || `Vessel ${idx + 1}`)
+                  .join(' & ');
+                this._applyMistakePenalty(
+                  `Incorrect gate opening! Match ${reqLabels} before entering ${gate.label}!`,
+                  { x: gate.x, y: gy },
+                  'WRONG TIMING! -1'
+                );
+                if (this.outcome) return this.outcome;
+              }
+            } else if (gate.lockedFlash <= 0.1) {
+              this.mistakes += 1;
+              this.pushFeedback(
+                'Gate is sealed! Match both Vessel A and Vessel B target water levels first.',
+                'warn',
+                { x: gate.x, y: gy },
+                'GATE LOCKED!'
+              );
+            }
+            gate.lockedFlash = 1;
+          }
+        } else if (!gate.breached && !justExpiredSync) {
+          const inGateX = player.x >= gx + 8 && player.x <= gx + gate.width - 8;
+          const inGateY = player.y >= gy + 6 && player.y <= gy + gate.height - 4;
+          if (inGateX && inGateY) {
+            if (this.gatesList.length === 1) {
+              gate.breached = true;
+              this.gate = gate;
               this.outcome = {
-                result: 'lost',
-                reason: 'Your spore-runner was overwhelmed by Dormant Spore Dead-Ends!'
+                result: 'won',
+                lastGate: gate,
+                reason: 'You balanced the water vessels and timed the Mycelial Gate!'
               };
               return this.outcome;
             }
+
+            // Dual-gate: mark this lane's gate as breached & check if all gates are breached
+            gate.breached = true;
+            const remainingGates = this.gatesList.filter((g) => !g.breached);
+            if (remainingGates.length === 0) {
+              this.syncActive = false;
+              this.gate = gate;
+              this.outcome = {
+                result: 'won',
+                lastGate: gate,
+                reason: 'Both Emerald and Amber Gates synchronized in time!'
+              };
+              return this.outcome;
+            }
+
+            // Start dual-gate sync window timer
+            this.syncActive = true;
+            this.syncTimer = this.syncWindowMax;
+            this.pushFeedback(
+              `${gate.label} breached! Reach ${remainingGates[0].label} within ${this.syncWindowMax}s!`,
+              'success',
+              { x: gate.x, y: gy },
+              'GATE SYNCED!'
+            );
           }
         }
       }
 
-      // 5. Interactive Gate collision / Win check
-      const gx = this.gate.x - this.gate.width * 0.5;
-      const gy = this.gate.y - this.gate.height * 0.5;
-      if (!this.gate.open) {
-        const hitLocked = this._resolveCircleRect(player, gx, gy, this.gate.width, this.gate.height, 0.55);
-        if (hitLocked) {
-          if (this.gate.lockedFlash <= 0.1) {
-            this.mistakes += 1;
-            this.pushFeedback(
-              'Gate is sealed! Match both Vessel A and Vessel B target water levels first.',
-              'warn',
-              { x: this.gate.x, y: gy },
-              'GATE LOCKED!'
-            );
+      if (justExpiredSync) {
+        for (const gate of this.gatesList) {
+          const gx = gate.x - gate.width * 0.5;
+          const gy = gate.y - gate.height * 0.5;
+          if (player.x >= gx && player.x <= gx + gate.width && player.y >= gy && player.y <= gy + gate.height) {
+            player.y = gy - player.radius - 6;
+            player.vy = -120;
           }
-          this.gate.lockedFlash = 1;
-        }
-      } else {
-        const inGateX = player.x >= gx + 8 && player.x <= gx + this.gate.width - 8;
-        const inGateY = player.y >= gy + 6 && player.y <= gy + this.gate.height - 4;
-        if (inGateX && inGateY) {
-          this.outcome = {
-            result: 'won',
-            reason: 'You balanced the water vessels and timed the Mycelial Gate!'
-          };
-          return this.outcome;
         }
       }
 
