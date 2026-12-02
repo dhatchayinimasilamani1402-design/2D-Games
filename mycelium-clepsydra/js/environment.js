@@ -198,6 +198,8 @@
             phase: def.phase || 0,
             siphonIndex: def.siphonIndex,
             vesselIndex: def.vesselIndex,
+            barrierId: def.barrierId || null,
+            throttled: false,
             weight,
             flow: baseFlow * weight
           };
@@ -235,16 +237,17 @@
         if (p.x > this.width + 12) p.x = -12;
       }
 
+      const dripSpeed = this.levelDef?.dripSpeedMultiplier || 1;
       for (const siphon of this.siphons) {
         if (!siphon.active || siphon.flowRate <= 0.02) continue;
-        const interval = 0.78 - siphon.flowRate * 0.62;
+        const interval = Math.max(0.09, (0.78 - siphon.flowRate * 0.62) / dripSpeed);
         siphon.dripTimer += dt;
         if (siphon.dripTimer >= interval) {
           siphon.dripTimer = 0;
           this.drips.push({
             x: siphon.x + (Math.random() - 0.5) * 9,
             y: 34,
-            vy: 135 + siphon.flowRate * 85,
+            vy: (135 + siphon.flowRate * 85) * Math.min(1.4, dripSpeed),
             r: 2.6 + siphon.flowRate * 1.6,
             targetY: siphon.y - 10
           });
@@ -271,7 +274,7 @@
       }
 
       for (const link of this.hyphaeLinks) {
-        const speed = 0.14 + (link.flow || 0) * 0.78;
+        const speed = (0.14 + (link.flow || 0) * 0.78) * (this.levelDef?.dripSpeedMultiplier || 1);
         if (link.flow > 0.01) {
           link.phase = (link.phase + dt * speed) % 1;
         }

@@ -1,5 +1,5 @@
 /**
- * Level 3 definition: Sporestorm Passage (Color-Coded Red, Amber & Cyan Barrier Challenges).
+ * Level 3 definition: Sporestorm Passage (Color-Coded Barriers & Advanced Water Timing).
  */
 window.HyphaeRush = window.HyphaeRush || {};
 window.HyphaeRush.LEVELS = window.HyphaeRush.LEVELS || {};
@@ -7,12 +7,13 @@ window.HyphaeRush.LEVELS = window.HyphaeRush.LEVELS || {};
 window.HyphaeRush.LEVELS[3] = {
   id: 3,
   name: 'Sporestorm Passage',
-  subtitle: 'Level 3 · Color-Coded Barrier Challenges',
+  subtitle: 'Level 3 · Advanced Water & Barrier Timing',
   difficulty: 'Hard',
   bgTheme: 'sporestorm',
-  timeLimit: 100,
-  parTime: 62,
-  targetTolerance: 0.045,
+  timeLimit: 105,
+  parTime: 65,
+  targetTolerance: 0.038,
+  dripSpeedMultiplier: 1.55,
   surgeThreshold: 30,
   surgeMaxBoost: 0.25,
   playerStart: { x: 480, y: 120 },
@@ -21,9 +22,9 @@ window.HyphaeRush.LEVELS[3] = {
     startPhase: 'red',
     order: ['red', 'amber', 'cyan'],
     durations: {
-      red: 3.5,
-      amber: 2.2,
-      cyan: 5.0
+      red: 3.4,
+      amber: 2.0,
+      cyan: 5.2
     }
   },
   laneWalls: [
@@ -36,61 +37,70 @@ window.HyphaeRush.LEVELS[3] = {
   ],
   // Color-coded cycling barriers: Cyan, Amber, and Red
   barriers: [
-    // Cyan barriers guarding West & East upper siphon wings (alternating rhythm)
-    { id: 'b-cyan-w', type: 'cyan', x: 268, y: 218, width: 20, height: 118, cycleDuration: 4.8, activeRatio: 0.50, phaseOffset: 0.0 },
-    { id: 'b-cyan-e', type: 'cyan', x: 672, y: 218, width: 20, height: 118, cycleDuration: 4.8, activeRatio: 0.50, phaseOffset: 0.5 },
-    // Amber barriers across the mid-lateral siphon corridors
-    { id: 'b-amber-w', type: 'amber', x: 34, y: 242, width: 195, height: 18, cycleDuration: 5.2, activeRatio: 0.48, phaseOffset: 0.25 },
-    { id: 'b-amber-e', type: 'amber', x: 731, y: 242, width: 195, height: 18, cycleDuration: 5.2, activeRatio: 0.48, phaseOffset: 0.75 },
-    // Red barrier across central Sporestorm Gate approach (spans between Vessel A & Vessel B)
-    { id: 'b-red-center', type: 'red', x: 335, y: 365, width: 290, height: 18, cycleDuration: 5.6, activeRatio: 0.46, phaseOffset: 0.1 }
+    { id: 'b-cyan-w', type: 'cyan', x: 268, y: 218, width: 20, height: 118, cycleDuration: 4.8, activeRatio: 0.45, phaseOffset: 0.0 },
+    { id: 'b-cyan-e', type: 'cyan', x: 672, y: 218, width: 20, height: 118, cycleDuration: 4.8, activeRatio: 0.45, phaseOffset: 0.5 },
+    { id: 'b-amber-w', type: 'amber', x: 34, y: 242, width: 195, height: 18, cycleDuration: 5.2, activeRatio: 0.42, phaseOffset: 0.25 },
+    { id: 'b-amber-e', type: 'amber', x: 731, y: 242, width: 195, height: 18, cycleDuration: 5.2, activeRatio: 0.42, phaseOffset: 0.75 },
+    { id: 'b-red-center', type: 'red', x: 335, y: 365, width: 290, height: 18, cycleDuration: 5.6, activeRatio: 0.44, phaseOffset: 0.1 }
   ],
   siphons: [
-    { id: 'siphon-storm-w', label: 'Siphon W', x: 145, y: 128, radius: 25, active: true, flowRate: 0.36 },
+    { id: 'siphon-storm-w', label: 'Siphon W', x: 145, y: 128, radius: 25, active: true, flowRate: 0.48 },
     { id: 'siphon-storm-e', label: 'Siphon E', x: 815, y: 128, radius: 25, active: true, flowRate: 0.36 }
   ],
   junctions: [
-    { id: 'j-storm-w', x: 225, y: 280, radius: 13 },
-    { id: 'j-storm-c', x: 480, y: 245, radius: 16 },
-    { id: 'j-storm-e', x: 735, y: 280, radius: 13 }
+    { id: 'j-storm-w', x: 225, y: 285, radius: 13 },
+    { id: 'j-storm-e', x: 735, y: 285, radius: 13 }
   ],
+  // Three staggered complicated vessel targets with faster drip dynamics
   vessels: [
     {
       id: 'vessel-storm-a',
       label: 'Vessel A',
       shortLabel: 'A',
-      x: 295,
+      x: 280,
       y: 448,
-      width: 66,
+      width: 64,
       height: 92,
       fill: 0.28,
-      target: 0.68,
-      drainRate: 0.060,
-      maxInflowRate: 0.165
+      target: 0.76,
+      drainRate: 0.072,
+      maxInflowRate: 0.22
+    },
+    {
+      id: 'vessel-storm-c',
+      label: 'Vessel C',
+      shortLabel: 'C',
+      x: 480,
+      y: 260,
+      width: 60,
+      height: 84,
+      fill: 0.24,
+      target: 0.62,
+      drainRate: 0.062,
+      maxInflowRate: 0.22
     },
     {
       id: 'vessel-storm-b',
       label: 'Vessel B',
       shortLabel: 'B',
-      x: 665,
+      x: 680,
       y: 448,
-      width: 66,
+      width: 64,
       height: 92,
-      fill: 0.74,
-      target: 0.46,
-      drainRate: 0.052,
-      maxInflowRate: 0.155
+      fill: 0.78,
+      target: 0.34,
+      drainRate: 0.054,
+      maxInflowRate: 0.22
     }
   ],
+  // Hyphae conduits gated by color-coded barrier phases
   hyphaeDefs: [
-    { fromType: 'siphon', fromIdx: 0, toType: 'junction', toIdx: 0, cpX: 165, cpY: 215, phase: 0.0, siphonIndex: 0, weight: 1.0 },
-    { fromType: 'siphon', fromIdx: 1, toType: 'junction', toIdx: 2, cpX: 795, cpY: 215, phase: 0.3, siphonIndex: 1, weight: 1.0 },
-    { fromType: 'junction', fromIdx: 0, toType: 'junction', toIdx: 1, cpX: 350, cpY: 235, phase: 0.5, siphonIndex: 0, weight: 0.8 },
-    { fromType: 'junction', fromIdx: 2, toType: 'junction', toIdx: 1, cpX: 610, cpY: 235, phase: 0.8, siphonIndex: 1, weight: 0.8 },
-    { fromType: 'junction', fromIdx: 0, toType: 'vessel', toIdx: 0, cpX: 255, cpY: 360, phase: 0.2, siphonIndex: 0, vesselIndex: 0, weight: 1.0 },
-    { fromType: 'junction', fromIdx: 1, toType: 'vessel', toIdx: 0, cpX: 395, cpY: 345, phase: 0.6, siphonIndex: 1, vesselIndex: 0, weight: 0.20 },
-    { fromType: 'junction', fromIdx: 2, toType: 'vessel', toIdx: 1, cpX: 705, cpY: 360, phase: 0.4, siphonIndex: 1, vesselIndex: 1, weight: 1.0 },
-    { fromType: 'junction', fromIdx: 1, toType: 'vessel', toIdx: 1, cpX: 565, cpY: 345, phase: 0.9, siphonIndex: 0, vesselIndex: 1, weight: 0.20 }
+    { fromType: 'siphon', fromIdx: 0, toType: 'junction', toIdx: 0, cpX: 165, cpY: 215, phase: 0.0, siphonIndex: 0, weight: 1.0, barrierId: 'b-amber-w' },
+    { fromType: 'siphon', fromIdx: 1, toType: 'junction', toIdx: 1, cpX: 795, cpY: 215, phase: 0.3, siphonIndex: 1, weight: 1.0, barrierId: 'b-amber-e' },
+    { fromType: 'junction', fromIdx: 0, toType: 'vessel', toIdx: 0, cpX: 245, cpY: 360, phase: 0.2, siphonIndex: 0, vesselIndex: 0, weight: 1.0, barrierId: 'b-amber-w' },
+    { fromType: 'junction', fromIdx: 0, toType: 'vessel', toIdx: 1, cpX: 350, cpY: 235, phase: 0.5, siphonIndex: 0, vesselIndex: 1, weight: 0.5, barrierId: 'b-cyan-w' },
+    { fromType: 'junction', fromIdx: 1, toType: 'vessel', toIdx: 1, cpX: 610, cpY: 235, phase: 0.8, siphonIndex: 1, vesselIndex: 1, weight: 0.5, barrierId: 'b-cyan-e' },
+    { fromType: 'junction', fromIdx: 1, toType: 'vessel', toIdx: 2, cpX: 715, cpY: 360, phase: 0.4, siphonIndex: 1, vesselIndex: 2, weight: 1.0, barrierId: 'b-amber-e' }
   ],
   gate: {
     x: 480,
@@ -99,8 +109,9 @@ window.HyphaeRush.LEVELS[3] = {
     height: 54
   },
   deadEnds: [
-    { id: 'deadend-storm-1', x: 480, y: 285, radius: 19, pulse: 0.5 },
-    { id: 'deadend-storm-2', x: 110, y: 435, radius: 22, pulse: 1.9 },
-    { id: 'deadend-storm-3', x: 850, y: 435, radius: 22, pulse: 3.1 }
+    { id: 'deadend-storm-1', x: 365, y: 295, radius: 18, pulse: 0.5 },
+    { id: 'deadend-storm-2', x: 595, y: 295, radius: 18, pulse: 2.2 },
+    { id: 'deadend-storm-3', x: 110, y: 435, radius: 22, pulse: 1.3 },
+    { id: 'deadend-storm-4', x: 850, y: 435, radius: 22, pulse: 3.1 }
   ]
 };
