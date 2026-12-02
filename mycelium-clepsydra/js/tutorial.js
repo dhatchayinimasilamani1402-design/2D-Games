@@ -119,7 +119,7 @@
         }
         return {
           stepLabel: 'OBJ 1 / 2',
-          text: 'Balance Vessels A (68%), B (44%), C (58%) & D (74%) across interconnected channels via Siphons W (Z/X), C (C/V) & E (B/N)!',
+          text: 'Balance Vessels A (68%), B (44%), C (58%) & D (74%) via Siphons (Z/X, C/V, B/N) & click Diverter Valves (or press F) to redirect water!',
           target: null
         };
       }

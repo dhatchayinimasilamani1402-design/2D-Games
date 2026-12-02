@@ -115,6 +115,8 @@
           this._emit('selectSiphon', 1);
         } else if (code === 'Digit3') {
           this._emit('selectSiphon', 2);
+        } else if (code === 'KeyF') {
+          this._emit('redirectWater');
         }
       }
       this.keys.add(code);

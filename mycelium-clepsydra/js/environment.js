@@ -199,6 +199,8 @@
             siphonIndex: def.siphonIndex,
             vesselIndex: def.vesselIndex,
             barrierId: def.barrierId || null,
+            diverterIdx: def.diverterIdx !== undefined ? def.diverterIdx : null,
+            branch: def.branch || null,
             channel: Boolean(def.channel),
             throttled: false,
             weight,

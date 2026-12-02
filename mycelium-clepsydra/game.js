@@ -381,6 +381,22 @@
           this._updateHUD();
         }
       });
+      this.input.on('redirectWater', () => {
+        if (this.state === this.config.STATES.PLAYING) {
+          const res = this.water.cycleDiverter();
+          if (res) {
+            this.sound.unlock();
+            this.sound.playSiphonClick();
+            this.gates.pushFeedback(
+              `${res.junction.label || 'Diverter'}: Water redirected ${res.mode.toUpperCase()}!`,
+              'info',
+              { x: res.junction.x, y: res.junction.y },
+              `FLOW: ${res.mode.toUpperCase()}`
+            );
+            this._updateHUD();
+          }
+        }
+      });
       this.input.on('pointerClick', ({ x, y }) => {
         this.sound.unlock();
         if (this.state === this.config.STATES.PLAYING) {
@@ -388,6 +404,15 @@
           if (consumed) {
             this.input.suppressSteer();
             this.sound.playSiphonClick();
+            if (this.water.lastRedirect) {
+              const res = this.water.lastRedirect;
+              this.gates.pushFeedback(
+                `${res.junction.label || 'Diverter'}: Water redirected ${res.mode.toUpperCase()}!`,
+                'info',
+                { x: res.junction.x, y: res.junction.y },
+                `FLOW: ${res.mode.toUpperCase()}`
+              );
+            }
             this.tutorial.notifyPlayerAction();
             this._updateHUD();
           }

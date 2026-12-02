@@ -1,6 +1,6 @@
 /**
- * Controls player-operated water siphons, barrier-gated hyphae flow routing,
- * vessel water-level balancing, and smooth water animations.
+ * Controls player-operated water siphons, diverter valve redirection,
+ * water distribution logic, independent vessel tracking, and smooth animations.
  */
 (function (ns) {
   'use strict';
@@ -18,7 +18,10 @@
       this.pressureMultiplier = 1;
       this.selectedIndex = 0;
       this.nearIndex = -1;
+      this.nearDiverter = -1;
       this.hoveredControl = null;
+      this.hoveredDiverter = -1;
+      this.lastRedirect = null;
     }
 
     /** Reset siphon selection, difficulty pressure, and sync initial flow state. */
@@ -27,7 +30,10 @@
       this.pressureMultiplier = 1;
       this.selectedIndex = 0;
       this.nearIndex = -1;
+      this.nearDiverter = -1;
       this.hoveredControl = null;
+      this.hoveredDiverter = -1;
+      this.lastRedirect = null;
       this._syncLinkFlows(null);
     }
 
@@ -73,6 +79,32 @@
       this._syncLinkFlows(null);
     }
 
+    /** Cycle a diverter junction valve's water redirection mode ('left' | 'split' | 'right'). */
+    cycleDiverter(junctionIdx = null) {
+      const junctions = this.env.junctions || [];
+      let targetIdx = junctionIdx;
+      if (targetIdx === null || targetIdx < 0) {
+        if (this.nearDiverter >= 0) {
+          targetIdx = this.nearDiverter;
+        } else {
+          // Default to central Nexus valve or first diverter
+          const diverters = junctions
+            .map((j, idx) => (j.diverter ? idx : -1))
+            .filter((idx) => idx >= 0);
+          if (diverters.length === 0) return null;
+          targetIdx = diverters[diverters.length - 1];
+        }
+      }
+      const j = junctions[targetIdx];
+      if (!j || !j.diverter) return null;
+      const modes = j.modes || ['left', 'split', 'right'];
+      j.modeIndex = ((j.modeIndex || 0) + 1) % modes.length;
+      const mode = modes[j.modeIndex];
+      this.lastRedirect = { junction: j, mode, index: targetIdx };
+      this._syncLinkFlows(null);
+      return this.lastRedirect;
+    }
+
     /** Get clickable canvas hit regions for each siphon's `-`, `+`, and cup valve. */
     getSiphonControls(siphon, index) {
       const btnY = siphon.y + 34;
@@ -87,6 +119,8 @@
     /** Update hover target when pointer moves over canvas. */
     updateHover(pointerX, pointerY) {
       this.hoveredControl = null;
+      this.hoveredDiverter = -1;
+
       for (let i = 0; i < this.env.siphons.length; i++) {
         const ctrl = this.getSiphonControls(this.env.siphons[i], i);
         if (Math.hypot(pointerX - ctrl.minus.x, pointerY - ctrl.minus.y) <= ctrl.minus.r) {
@@ -102,14 +136,28 @@
           return;
         }
       }
+
+      for (let i = 0; i < this.env.junctions.length; i++) {
+        const j = this.env.junctions[i];
+        if (!j.diverter) continue;
+        if (Math.hypot(pointerX - j.x, pointerY - j.y) <= (j.radius || 16) + 10) {
+          this.hoveredDiverter = i;
+          return;
+        }
+      }
     }
 
     /**
-     * Handle mouse click on canvas siphon controls.
-     * @returns {boolean} true if a siphon control consumed the click
+     * Handle mouse click on canvas siphon or diverter controls.
+     * @returns {boolean} true if a control consumed the click
      */
     handlePointerClick(x, y) {
+      this.lastRedirect = null;
       this.updateHover(x, y);
+      if (this.hoveredDiverter >= 0) {
+        this.cycleDiverter(this.hoveredDiverter);
+        return true;
+      }
       if (!this.hoveredControl) return false;
       const { index, action } = this.hoveredControl;
       this.selectSiphon(index);
@@ -134,7 +182,7 @@
       this.adjustFlow(step, targetIndex);
     }
 
-    /** Propagate siphon rates onto hyphae links, modulated by linked barrier phases. */
+    /** Propagate siphon rates onto hyphae links with barrier & diverter distribution logic. */
     _syncLinkFlows(barrierSystem) {
       const barrierMap = {};
       if (barrierSystem && barrierSystem.barriers) {
@@ -148,7 +196,10 @@
         const baseFlow = siphon && siphon.active ? siphon.flowRate : 0;
         const weight = link.weight !== undefined ? link.weight : 1;
         let gateMult = 1;
+        let routeMult = 1;
         link.throttled = false;
+        link.boosted = false;
+        link.diverted = false;
 
         if (link.barrierId && barrierMap[link.barrierId]) {
           const b = barrierMap[link.barrierId];
@@ -159,12 +210,28 @@
             gateMult = 1.15;
           }
         }
-        link.flow = baseFlow * weight * gateMult;
+
+        if (link.diverterIdx !== null && link.diverterIdx !== undefined) {
+          const j = this.env.junctions[link.diverterIdx];
+          if (j && j.diverter) {
+            const modes = j.modes || ['left', 'split', 'right'];
+            const mode = modes[j.modeIndex || 0] || 'split';
+            if (mode === 'left') {
+              routeMult = link.branch === 'left' ? 1.7 : 0.3;
+            } else if (mode === 'right') {
+              routeMult = link.branch === 'right' ? 1.7 : 0.3;
+            }
+            link.boosted = routeMult > 1.2;
+            link.diverted = routeMult < 0.5;
+          }
+        }
+
+        link.flow = baseFlow * weight * gateMult * routeMult;
       }
     }
 
     /**
-     * Advance siphon proximity selection, held flow adjustment, vessel water levels,
+     * Advance siphon/diverter proximity, held flow adjustment, independent vessel tracking,
      * and smooth visual water animations.
      */
     update(dt, player, input, barrierSystem = null) {
@@ -182,6 +249,20 @@
         this.selectedIndex = closestIdx;
       }
       this.nearIndex = closestIdx;
+
+      // Track nearest diverter junction valve for keyboard redirection (KeyF)
+      let closestDiv = -1;
+      let closestDivDist = 72;
+      for (let i = 0; i < this.env.junctions.length; i++) {
+        const j = this.env.junctions[i];
+        if (!j.diverter) continue;
+        const d = Math.hypot(player.x - j.x, player.y - j.y);
+        if (d <= closestDivDist) {
+          closestDivDist = d;
+          closestDiv = i;
+        }
+      }
+      this.nearDiverter = closestDiv;
 
       const adjustDir = input.getFlowAdjustDirection();
       if (adjustDir !== 0) {

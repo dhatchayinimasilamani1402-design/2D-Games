@@ -30,7 +30,7 @@
       this._drawDeadEndZones(ctx, env, state.spores);
       this._drawFungalRoots(ctx, env);
       this._drawLaneWalls(ctx, env);
-      this._drawHyphaeNetwork(ctx, env);
+      this._drawHyphaeNetwork(ctx, env, state.water);
       this._drawBarriers(ctx, env, state.barriers);
       this._drawDualGateSyncLink(ctx, env, state.gates);
       this._drawGates(ctx, env, state.gates);
@@ -238,7 +238,7 @@
       ctx.restore();
     }
 
-    _drawHyphaeNetwork(ctx, env) {
+    _drawHyphaeNetwork(ctx, env, water = null) {
       ctx.save();
       for (const link of env.hyphaeLinks) {
         const sx = link.from.x;
@@ -248,15 +248,21 @@
         const flow = link.flow || 0;
         const throttled = Boolean(link.throttled);
         const isChannel = Boolean(link.channel);
+        const boosted = Boolean(link.boosted);
+        const diverted = Boolean(link.diverted);
 
         ctx.strokeStyle = throttled
           ? 'rgba(245, 158, 11, 0.25)'
-          : (isChannel
-            ? `rgba(107, 229, 255, ${(0.18 + flow * 0.36).toFixed(2)})`
-            : `rgba(59, 244, 213, ${(0.12 + flow * 0.32).toFixed(2)})`);
-        ctx.lineWidth = throttled ? 3 : (isChannel ? 6.5 + flow * 5 : 3.5 + flow * 3.8);
-        ctx.shadowColor = throttled ? '#f59e0b' : (isChannel ? this.config.COLORS.WATER_TOP : this.config.COLORS.HYPHA_GLOW);
-        ctx.shadowBlur = throttled ? 4 : 6 + flow * 12;
+          : (boosted
+            ? 'rgba(74, 222, 128, 0.52)'
+            : (isChannel
+              ? `rgba(107, 229, 255, ${(0.18 + flow * 0.36).toFixed(2)})`
+              : `rgba(59, 244, 213, ${(0.12 + flow * 0.32).toFixed(2)})`));
+        ctx.lineWidth = throttled
+          ? 3
+          : (diverted ? 2.2 : (boosted ? 8 + flow * 4 : (isChannel ? 6.5 + flow * 5 : 3.5 + flow * 3.8)));
+        ctx.shadowColor = throttled ? '#f59e0b' : (boosted ? '#4ade80' : (isChannel ? this.config.COLORS.WATER_TOP : this.config.COLORS.HYPHA_GLOW));
+        ctx.shadowBlur = throttled || diverted ? 4 : 6 + flow * 12;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(link.cpX, link.cpY, ex, ey);
@@ -265,7 +271,7 @@
         ctx.strokeStyle = throttled
           ? 'rgba(251, 191, 36, 0.55)'
           : (flow > 0.02 ? this.config.COLORS.HYPHA_CORE : 'rgba(130, 165, 178, 0.35)');
-        ctx.lineWidth = 1.4 + flow * 1.2;
+        ctx.lineWidth = diverted ? 1 : 1.4 + flow * 1.2;
         ctx.shadowBlur = 4;
         if (throttled) ctx.setLineDash([5, 5]);
         ctx.stroke();
@@ -277,31 +283,63 @@
           const px = inv * inv * sx + 2 * inv * t * link.cpX + t * t * ex;
           const py = inv * inv * sy + 2 * inv * t * link.cpY + t * t * ey;
 
-          ctx.fillStyle = this.config.COLORS.WATER_TOP;
-          ctx.shadowColor = this.config.COLORS.WATER_TOP;
+          ctx.fillStyle = boosted ? '#86efac' : this.config.COLORS.WATER_TOP;
+          ctx.shadowColor = boosted ? '#4ade80' : this.config.COLORS.WATER_TOP;
           ctx.shadowBlur = 14;
           ctx.beginPath();
-          ctx.arc(px, py, 3 + flow * 2.5, 0, Math.PI * 2);
+          ctx.arc(px, py, (diverted ? 2 : 3) + Math.min(3.5, flow * 2.5), 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      for (const node of env.junctions) {
+      for (let i = 0; i < env.junctions.length; i++) {
+        const node = env.junctions[i];
         const pulse = 1 + 0.08 * Math.sin(env.elapsed * 3 + node.x * 0.02);
-        ctx.fillStyle = '#0c1c2c';
-        ctx.strokeStyle = this.config.COLORS.HYPHA_GLOW;
-        ctx.lineWidth = 2.2;
-        ctx.shadowColor = this.config.COLORS.HYPHA_GLOW;
-        ctx.shadowBlur = 12;
+        const isDiverter = Boolean(node.diverter);
+        const isHovered = water && water.hoveredDiverter === i;
+        const isNear = water && water.nearDiverter === i;
+
+        if (isDiverter && (isHovered || isNear)) {
+          ctx.strokeStyle = 'rgba(255, 190, 77, 0.78)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, node.radius + 9, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.fillStyle = isDiverter ? '#12263c' : '#0c1c2c';
+        ctx.strokeStyle = isDiverter ? '#ffbe4d' : this.config.COLORS.HYPHA_GLOW;
+        ctx.lineWidth = isDiverter ? 2.6 : 2.2;
+        ctx.shadowColor = isDiverter ? '#ffbe4d' : this.config.COLORS.HYPHA_GLOW;
+        ctx.shadowBlur = isDiverter ? 14 : 12;
         ctx.beginPath();
         ctx.arc(node.x, node.y, node.radius * pulse, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = this.config.COLORS.HYPHA_CORE;
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, 4, 0, Math.PI * 2);
-        ctx.fill();
+        if (isDiverter) {
+          const modes = node.modes || ['left', 'split', 'right'];
+          const mode = modes[node.modeIndex || 0] || 'split';
+          const arrow = mode === 'left' ? '◀' : (mode === 'right' ? '▶' : '⬌');
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#fef3c7';
+          ctx.font = '700 12px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(arrow, node.x, node.y + 0.5);
+
+          ctx.font = '700 9px "Segoe UI", sans-serif';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillStyle = mode === 'split' ? '#bae6fd' : '#fde68a';
+          ctx.fillText(mode.toUpperCase(), node.x, node.y - node.radius - 6);
+        } else {
+          ctx.fillStyle = this.config.COLORS.HYPHA_CORE;
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
     }
