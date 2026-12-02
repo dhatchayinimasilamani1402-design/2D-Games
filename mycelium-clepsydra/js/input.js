@@ -17,7 +17,8 @@
         x: logicalSize.width / 2,
         y: logicalSize.height / 2,
         down: false,
-        active: false
+        active: false,
+        steerSuppressed: false
       };
       this._listeners = {};
 
@@ -26,6 +27,7 @@
       this._onPointerDown = this._onPointerDown.bind(this);
       this._onPointerMove = this._onPointerMove.bind(this);
       this._onPointerUp = this._onPointerUp.bind(this);
+      this._onWheel = this._onWheel.bind(this);
       this._onBlur = this._onBlur.bind(this);
 
       this.attach();
@@ -39,6 +41,7 @@
       window.addEventListener('pointermove', this._onPointerMove);
       window.addEventListener('pointerup', this._onPointerUp);
       window.addEventListener('pointercancel', this._onPointerUp);
+      this.canvas.addEventListener('wheel', this._onWheel, { passive: false });
       window.addEventListener('blur', this._onBlur);
     }
 
@@ -50,11 +53,12 @@
       window.removeEventListener('pointermove', this._onPointerMove);
       window.removeEventListener('pointerup', this._onPointerUp);
       window.removeEventListener('pointercancel', this._onPointerUp);
+      this.canvas.removeEventListener('wheel', this._onWheel);
       window.removeEventListener('blur', this._onBlur);
     }
 
     /**
-     * Register a one-off action callback (e.g. 'pause', 'restart', 'start').
+     * Register an input event callback.
      * @param {string} eventName
      * @param {Function} callback
      */
@@ -65,12 +69,17 @@
       this._listeners[eventName].push(callback);
     }
 
-    /** Emit an internal input event. */
-    _emit(eventName) {
+    /** Prevent current pointer hold from steering the player pod. */
+    suppressSteer() {
+      this.pointer.steerSuppressed = true;
+    }
+
+    /** Emit an internal input event with optional payload. */
+    _emit(eventName, payload) {
       const callbacks = this._listeners[eventName];
       if (!callbacks) return;
       for (const cb of callbacks) {
-        cb();
+        cb(payload);
       }
     }
 
@@ -86,7 +95,7 @@
 
     _onKeyDown(event) {
       const code = event.code;
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(code)) {
         event.preventDefault();
       }
       if (!event.repeat) {
@@ -96,6 +105,15 @@
           this._emit('restart');
         } else if (code === 'Enter' || code === 'Space') {
           this._emit('start');
+          if (code === 'Space') {
+            this._emit('toggleSiphon');
+          }
+        } else if (code === 'Tab') {
+          this._emit('cycleSiphon');
+        } else if (code === 'Digit1') {
+          this._emit('selectSiphon', 0);
+        } else if (code === 'Digit2') {
+          this._emit('selectSiphon', 1);
         }
       }
       this.keys.add(code);
@@ -110,6 +128,8 @@
       this._updatePointerCoords(event);
       this.pointer.down = true;
       this.pointer.active = true;
+      this.pointer.steerSuppressed = false;
+      this._emit('pointerClick', { x: this.pointer.x, y: this.pointer.y });
     }
 
     _onPointerMove(event) {
@@ -118,11 +138,38 @@
 
     _onPointerUp() {
       this.pointer.down = false;
+      this.pointer.steerSuppressed = false;
+    }
+
+    _onWheel(event) {
+      event.preventDefault();
+      this._updatePointerCoords(event);
+      this._emit('wheel', {
+        x: this.pointer.x,
+        y: this.pointer.y,
+        deltaY: event.deltaY
+      });
     }
 
     _onBlur() {
       this.keys.clear();
       this.pointer.down = false;
+      this.pointer.steerSuppressed = false;
+    }
+
+    /**
+     * Held flow adjustment direction (-1 decrease, 0 idle, +1 increase).
+     * @returns {number}
+     */
+    getFlowAdjustDirection() {
+      let dir = 0;
+      if (this.keys.has('KeyE') || this.keys.has('Equal') || this.keys.has('NumpadAdd') || this.keys.has('BracketRight')) {
+        dir += 1;
+      }
+      if (this.keys.has('KeyQ') || this.keys.has('Minus') || this.keys.has('NumpadSubtract') || this.keys.has('BracketLeft')) {
+        dir -= 1;
+      }
+      return dir;
     }
 
     /**
@@ -145,7 +192,7 @@
         return { x: kx / len, y: ky / len, mode: 'Keyboard' };
       }
 
-      if (this.pointer.down) {
+      if (this.pointer.down && !this.pointer.steerSuppressed) {
         const dx = this.pointer.x - originX;
         const dy = this.pointer.y - originY;
         const dist = Math.hypot(dx, dy);

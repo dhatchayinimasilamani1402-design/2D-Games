@@ -19,6 +19,15 @@ window.HyphaeRush.CONFIG = {
     FRICTION: 0.91,
     TRAIL_MAX: 26
   },
+  WATER: {
+    SIPHON_INTERACT_RADIUS: 82,
+    FLOW_STEP: 0.1,
+    FLOW_HOLD_RATE: 0.45,
+    MAX_INFLOW_RATE: 0.16,
+    VESSEL_DRAIN_RATE: 0.055,
+    TARGET_TOLERANCE: 0.05,
+    DISPLAY_SMOOTH_SPEED: 7.5
+  },
   COLORS: {
     BG_TOP: '#04070e',
     BG_MID: '#091321',
@@ -34,6 +43,7 @@ window.HyphaeRush.CONFIG = {
     VESSEL_GLASS: 'rgba(170, 240, 255, 0.14)',
     VESSEL_RIM: 'rgba(110, 231, 255, 0.55)',
     TARGET_MARKER: '#ffbe4d',
+    MATCHED_GLOW: '#4ade80',
     PLAYER_CORE: '#e9fff9',
     PLAYER_GLOW: '#3bf4d5',
     PLAYER_RING: '#ffbe4d',
