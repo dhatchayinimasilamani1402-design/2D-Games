@@ -79,12 +79,16 @@
         active: false,
         elapsed: 0,
         progress: 0,
+        duration: this.config.COMPLETION_DURATION,
+        isFinal: false,
         x: 480,
         y: 478,
         startX: 480,
         startY: 478,
         rings: [],
         sparks: [],
+        vesselPositions: [],
+        guardianPos: null,
         ringTimer: 0,
         outcome: null
       };
@@ -621,48 +625,91 @@
       this.state = this.config.STATES.COMPLETING;
       this.sound.playWin();
       const gate = outcome.lastGate || this.gates.gate;
-      const colors = ['#4ade80', '#3bf4d5', '#ffbe4d', '#a7fff0'];
+      const isFinal = Boolean(this.levelDef?.isFinalLevel);
+      const colors = isFinal
+        ? ['#fbbf24', '#fde68a', '#3bf4d5', '#4ade80', '#c084fc']
+        : ['#4ade80', '#3bf4d5', '#ffbe4d', '#a7fff0'];
       const sparks = [];
-      for (let i = 0; i < 36; i++) {
-        const ang = (i / 36) * Math.PI * 2 + Math.random() * 0.25;
-        const speed = 70 + Math.random() * 170;
+      const sparkCount = isFinal ? 64 : 36;
+      for (let i = 0; i < sparkCount; i++) {
+        const ang = (i / sparkCount) * Math.PI * 2 + Math.random() * 0.25;
+        const speed = (isFinal ? 95 : 70) + Math.random() * 190;
         sparks.push({
           x: gate.x,
           y: gate.y,
           vx: Math.cos(ang) * speed,
           vy: Math.sin(ang) * speed,
-          r: 2 + Math.random() * 3,
+          r: (isFinal ? 2.5 : 2) + Math.random() * 3.2,
           life: 1,
           color: colors[i % colors.length]
         });
       }
 
+      let guardianPos = null;
+      if (isFinal && this.spores?.guardian) {
+        this.spores.guardian.banished = true;
+        guardianPos = { x: this.spores.guardian.x, y: this.spores.guardian.y };
+        for (let k = 0; k < 24; k++) {
+          const ang = (k / 24) * Math.PI * 2;
+          const speed = 60 + Math.random() * 140;
+          sparks.push({
+            x: guardianPos.x,
+            y: guardianPos.y,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed,
+            r: 2.4 + Math.random() * 2.5,
+            life: 1,
+            color: k % 2 === 0 ? '#fde68a' : '#c084fc'
+          });
+        }
+      }
+
+      const duration = isFinal
+        ? (this.config.FINAL_COMPLETION_DURATION || 2.3)
+        : this.config.COMPLETION_DURATION;
+
       this.completionAnim = {
         active: true,
         elapsed: 0,
         progress: 0,
+        duration,
+        isFinal,
         x: gate.x,
         y: gate.y,
         startX: this.player.x,
         startY: this.player.y,
         rings: [{ r: 16, alpha: 0.95 }],
         sparks,
+        vesselPositions: isFinal
+          ? this.environment.vessels.map((v) => ({ x: v.x, y: v.y - v.height * 0.35 }))
+          : [],
+        guardianPos,
         ringTimer: 0,
         outcome
       };
-      this.gates.pushFeedback(`Level ${this.currentLevelId} Complete! Ascending through the Mycelial Gate!`, 'success');
+      this.gates.pushFeedback(
+        isFinal
+          ? 'Ancient Guardian Vanquished! Ascending through the Grand Clepsydra Gate!'
+          : `Level ${this.currentLevelId} Complete! Ascending through the Mycelial Gate!`,
+        'success'
+      );
       this._updateHUD();
     }
 
     _updateCompletionAnimation(dt) {
       const anim = this.completionAnim;
       anim.elapsed += dt;
-      anim.progress = Math.min(1, anim.elapsed / this.config.COMPLETION_DURATION);
+      const dur = anim.duration || this.config.COMPLETION_DURATION;
+      anim.progress = Math.min(1, anim.elapsed / dur);
 
       const ease = 1 - Math.pow(1 - anim.progress, 3);
       this.player.x = anim.startX + (anim.x - anim.startX) * ease;
       this.player.y = anim.startY + (anim.y - anim.startY) * ease;
       this.player.angle += dt * 10;
+
+      if (this.spores?.guardian?.banished) {
+        this.spores.guardian.banishProgress = Math.min(1, anim.progress * 1.35);
+      }
 
       anim.ringTimer += dt;
       if (anim.ringTimer >= 0.32) {
@@ -707,8 +754,23 @@
           extraScorePenalty: this.gates.scorePenaltyTotal
         });
 
+        const isFinal = Boolean(this.levelDef?.isFinalLevel);
+        if (this.ui.winBadge) {
+          this.ui.winBadge.textContent = isFinal ? 'CHAMPIONSHIP UNLOCKED' : 'GATE BREACHED';
+          this.ui.winBadge.className = isFinal ? 'badge badge-champion' : 'badge badge-win';
+        }
         if (this.ui.winTitle) {
-          this.ui.winTitle.textContent = `Level ${this.currentLevelId} Complete!`;
+          this.ui.winTitle.textContent = isFinal
+            ? 'Grand Championship Complete!'
+            : `Level ${this.currentLevelId} Complete!`;
+        }
+        if (this.ui.winChampionBanner) {
+          this.ui.winChampionBanner.classList.toggle('hidden', !isFinal);
+          if (isFinal) {
+            const summary = this.scoring.getCampaignSummary(5);
+            this.ui.winChampionBanner.textContent =
+              `Ancient Clepsydra Mastered! Ancient Fungal Guardian Banished · Levels Cleared: ${summary.levelsCleared}/${summary.totalLevels} · Campaign Score: ${summary.totalScore} pts`;
+          }
         }
         if (this.ui.btnWinNext) {
           const hasNext = Boolean(ns.LEVELS && ns.LEVELS[this.currentLevelId + 1]);
@@ -1081,7 +1143,9 @@
       pauseOverlay: document.getElementById('pause-overlay'),
       winOverlay: document.getElementById('win-overlay'),
       loseOverlay: document.getElementById('lose-overlay'),
+      winBadge: document.getElementById('win-badge'),
       winTitle: document.getElementById('win-title'),
+      winChampionBanner: document.getElementById('win-champion-banner'),
       winReason: document.getElementById('win-reason'),
       winStats: document.getElementById('win-stats'),
       winBreakdown: document.getElementById('win-breakdown'),

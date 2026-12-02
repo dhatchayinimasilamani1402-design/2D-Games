@@ -61,6 +61,22 @@
       return sum;
     }
 
+    /** Return whether Final Championship (Level 5) has been unlocked. */
+    isChampionshipUnlocked() {
+      return Boolean(this.records[5]);
+    }
+
+    /** Summarize campaign progression across all levels. */
+    getCampaignSummary(totalLevels = 5) {
+      const levelsCleared = Object.keys(this.records).filter((k) => Number(k) >= 1 && Number(k) <= totalLevels).length;
+      return {
+        levelsCleared,
+        totalLevels,
+        totalScore: this.getTotalBestScore(),
+        championshipUnlocked: this.isChampionshipUnlocked()
+      };
+    }
+
     /**
      * Update live score during gameplay based on matched vessel accuracy and gate breaches.
      */

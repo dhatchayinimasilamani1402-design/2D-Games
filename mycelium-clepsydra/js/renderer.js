@@ -901,6 +901,102 @@
         ctx.fillText(label, spore.x, spore.y + spore.radius + 14);
       }
       ctx.restore();
+
+      if (sporeSource?.guardian) {
+        this._drawGuardian(ctx, env, sporeSource.guardian);
+      }
+    }
+
+    _drawGuardian(ctx, env, g) {
+      const banishAlpha = g.banished ? Math.max(0, 1 - g.banishProgress) : 1;
+      if (banishAlpha <= 0.01) return;
+
+      ctx.save();
+      ctx.globalAlpha = banishAlpha;
+      const stage = g.stage || 1;
+      const stageColors = ['#fb7185', '#f59e0b', '#fbbf24'];
+      const coreColor = stageColors[Math.min(stageColors.length - 1, stage - 1)];
+      const pulse = 1 + 0.09 * Math.sin(g.pulse);
+      const r = g.radius * pulse;
+      const warn = g.warningLevel || 0;
+
+      // Expanding boss dread-wave ring
+      if (!g.banished) {
+        const fwR = g.radius + (g.flareWave || 0) * (24 + stage * 8);
+        ctx.strokeStyle = `rgba(251, 191, 36, ${((1 - (g.flareWave || 0)) * 0.45).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, fwR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Proximity danger radar
+      if (warn > 0.06 && !g.banished) {
+        ctx.strokeStyle = `rgba(251, 113, 133, ${(0.45 + warn * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, g.radius + 20 + Math.sin(env.elapsed * 16) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Outer boss aura
+      ctx.fillStyle = g.hitFlash > 0
+        ? 'rgba(254, 205, 211, 0.48)'
+        : (stage >= 3 ? 'rgba(244, 63, 94, 0.34)' : 'rgba(139, 92, 246, 0.28)');
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, r * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Orbiting armored fungal tendrils (6 + 2*stage)
+      const count = 6 + stage * 2;
+      for (let k = 0; k < count; k++) {
+        const ang = g.pulse * 0.45 + (k * Math.PI * 2) / count;
+        const ox = g.x + Math.cos(ang) * (r + 5);
+        const oy = g.y + Math.sin(ang) * (r + 5);
+        ctx.fillStyle = k % 2 === 0 ? coreColor : '#c084fc';
+        ctx.beginPath();
+        ctx.arc(ox, oy, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Guardian body & crown trim
+      ctx.shadowColor = coreColor;
+      ctx.shadowBlur = 18 + stage * 4;
+      ctx.fillStyle = '#2e1042';
+      ctx.strokeStyle = coreColor;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, g.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing ancient eyes & rune core
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = g.banished ? '#4ade80' : '#fef08a';
+      ctx.beginPath();
+      ctx.arc(g.x - 8, g.y - 3, 3.6, 0, Math.PI * 2);
+      ctx.arc(g.x + 8, g.y - 3, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y + 5, 7, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+
+      // Label above guardian
+      ctx.shadowBlur = 0;
+      ctx.font = '800 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = warn > 0.25 ? '#fef08a' : '#fde68a';
+      ctx.fillText(
+        g.banished ? 'PURIFIED!' : `STAGE ${stage}/3 · ${g.label}`,
+        g.x,
+        g.y - g.radius - 10
+      );
+      ctx.restore();
     }
 
     _drawSiphons(ctx, env, water) {
@@ -1419,12 +1515,37 @@
       if (!anim || !anim.active) return;
 
       ctx.save();
+      // Final Championship victory resonance beams from vessels + guardian purification wave
+      if (anim.isFinal) {
+        const beamAlpha = Math.max(0, Math.sin(anim.progress * Math.PI) * 0.72);
+        ctx.strokeStyle = `rgba(255, 190, 77, ${beamAlpha.toFixed(2)})`;
+        ctx.lineWidth = 2.6;
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = 14;
+        for (const vp of (anim.vesselPositions || [])) {
+          ctx.beginPath();
+          ctx.moveTo(vp.x, vp.y);
+          ctx.lineTo(anim.x, anim.y);
+          ctx.stroke();
+        }
+        if (anim.guardianPos) {
+          ctx.strokeStyle = `rgba(192, 132, 252, ${((1 - anim.progress) * 0.75).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(anim.guardianPos.x, anim.guardianPos.y, 18 + anim.progress * 110, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
       // Expanding bioluminescent portal shockwaves
-      for (const ring of anim.rings) {
-        ctx.strokeStyle = `rgba(74, 222, 128, ${ring.alpha.toFixed(2)})`;
-        ctx.lineWidth = 3;
-        ctx.shadowColor = '#4ade80';
-        ctx.shadowBlur = 16;
+      for (let i = 0; i < anim.rings.length; i++) {
+        const ring = anim.rings[i];
+        const isGold = anim.isFinal && i % 2 === 1;
+        ctx.strokeStyle = isGold
+          ? `rgba(255, 190, 77, ${ring.alpha.toFixed(2)})`
+          : `rgba(74, 222, 128, ${ring.alpha.toFixed(2)})`;
+        ctx.lineWidth = anim.isFinal ? 3.5 : 3;
+        ctx.shadowColor = isGold ? '#ffbe4d' : '#4ade80';
+        ctx.shadowBlur = 18;
         ctx.beginPath();
         ctx.arc(anim.x, anim.y, ring.r, 0, Math.PI * 2);
         ctx.stroke();
@@ -1439,6 +1560,26 @@
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      if (anim.isFinal && anim.progress > 0.18) {
+        const bannerAlpha = Math.min(1, (anim.progress - 0.18) / 0.25);
+        ctx.globalAlpha = bannerAlpha;
+        this._roundRectPath(ctx, this.width * 0.5 - 235, 210, 470, 68, 16);
+        ctx.fillStyle = 'rgba(10, 14, 26, 0.88)';
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.2;
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.textAlign = 'center';
+        ctx.font = '800 18px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText('ANCIENT CLEPSYDRA AWAKENED!', this.width * 0.5, 240);
+        ctx.font = '600 12px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#86efac';
+        ctx.fillText('Guardian Vanquished · Final Championship Unlocked', this.width * 0.5, 262);
       }
       ctx.restore();
     }

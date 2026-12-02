@@ -60,6 +60,7 @@
       this.tolerance = this.levelDef?.targetTolerance || this.config.WATER.TARGET_TOLERANCE;
       this.syncTimer = 0;
       this.syncActive = false;
+      this.bossStage = 1;
 
       const cpDef = this.levelDef?.colorPhases;
       this.colorPhase = cpDef && cpDef.enabled
@@ -365,6 +366,10 @@
               g.lockedFlash = 1;
             }
           }
+          this.bossStage = 1;
+          if (this.spores && typeof this.spores.setBossStage === 'function') {
+            this.spores.setBossStage(1);
+          }
           this.incorrectGateOpenings += 1;
           this._applyMistakePenalty(
             'Sync window expired! Breach both gates before timing runs out!',
@@ -559,15 +564,26 @@
               return this.outcome;
             }
 
-            // Start or refresh sequential gate sync window timer
+            // Start or refresh sequential gate sync window timer & escalate boss stage
             this.syncActive = true;
             this.syncTimer = this.syncWindowMax;
+            const breachedTotal = this.gatesList.filter((g) => g.breached).length;
+            const nextStage = Math.min(3, 1 + breachedTotal);
+            if (nextStage > this.bossStage) {
+              this.bossStage = nextStage;
+              if (this.spores && typeof this.spores.setBossStage === 'function') {
+                this.spores.setBossStage(nextStage);
+              }
+            }
             const nextGate = remainingGates[0];
+            const stageTag = this.spores?.guardian
+              ? `STAGE ${this.bossStage}! `
+              : '';
             this.pushFeedback(
-              `${gate.label} breached! Reach ${nextGate.label} within ${this.syncWindowMax}s!`,
+              `${stageTag}${gate.label} breached! Reach ${nextGate.label} within ${this.syncWindowMax}s!`,
               'success',
               { x: gate.x, y: gy },
-              'GATE SYNCED!'
+              this.spores?.guardian ? `STAGE ${this.bossStage} GUARDIAN!` : 'GATE SYNCED!'
             );
           }
         }

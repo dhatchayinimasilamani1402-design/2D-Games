@@ -161,21 +161,21 @@
         }
         if (breachedCount === 2 && nextGate) {
           return {
-            stepLabel: 'OBJ 3 / 3',
-            text: `Altar Seals synced! Keep all 5 Clepsydras balanced, dodge the Red Gate Beam & enter ${nextGate.label} (${gatesOrGate.syncTimer.toFixed(1)}s)!`,
+            stepLabel: 'STAGE 3 / 3 · BOSS',
+            text: `Final Guardian Fury! Synchronize all 5 Clepsydras, slip past the Guardian & Red Beam in CYAN & breach ${nextGate.label} (${gatesOrGate.syncTimer.toFixed(1)}s)!`,
             target: nextGate.open ? { x: nextGate.x, y: nextGate.y, r: 58, label: 'GRAND GATE!' } : null
           };
         }
         if (breachedCount === 1 && nextGate) {
           return {
-            stepLabel: 'OBJ 2 / 3',
-            text: `West Seal breached! Match Clepsydras IV (56%) & V (80%) and breach ${nextGate.label} in CYAN (${gatesOrGate.syncTimer.toFixed(1)}s)!`,
+            stepLabel: 'STAGE 2 / 3 · ESCALATION',
+            text: `West Seal breached — Guardian sweeping wide! Match Clepsydras IV (56%) & V (80%) & breach ${nextGate.label} in CYAN (${gatesOrGate.syncTimer.toFixed(1)}s)!`,
             target: nextGate.open ? { x: nextGate.x, y: nextGate.y, r: 52, label: 'BREACH 2:EAST' } : null
           };
         }
         return {
-          stepLabel: 'OBJ 1 / 3',
-          text: 'Balance Clepsydras I–V (74/46/62/56/80%), dodge Red/Amber/Cyan barriers & breach 1:W → 2:E → 3:G in 115s!',
+          stepLabel: 'STAGE 1 / 3 · TRIAL',
+          text: 'Outsmart the Ancient Guardian: match Clepsydras I–V (74/46/62/56/80%) & breach 1:W → 2:E → 3:G in CYAN Phase!',
           target: nextGate && nextGate.open ? { x: nextGate.x, y: nextGate.y, r: 52, label: 'BREACH 1:WEST' } : null
         };
       }

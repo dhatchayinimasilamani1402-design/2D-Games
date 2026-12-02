@@ -11,6 +11,7 @@ window.HyphaeRush.LEVELS[5] = {
   difficulty: 'Championship',
   bgTheme: 'ancient_temple',
   hasIntro: true,
+  isFinalLevel: true,
   timeLimit: 115,
   parTime: 75,
   targetTolerance: 0.04,
@@ -301,12 +302,25 @@ window.HyphaeRush.LEVELS[5] = {
       vesselIndices: [0, 1, 2, 3, 4]
     }
   ],
+  // Ancient Fungal Guardian final multi-stage boss obstacle
+  guardian: {
+    id: 'ancient-fungal-guardian',
+    label: 'ANCIENT GUARDIAN',
+    x: 480,
+    y: 432,
+    radius: 25,
+    stages: [
+      { stage: 1, title: 'STAGE 1 · AWAKENING', rangeX: 82, rangeY: 6, speed: 1.55 },
+      { stage: 2, title: 'STAGE 2 · ESCALATION', rangeX: 148, rangeY: 10, speed: 2.25 },
+      { stage: 3, title: 'STAGE 3 · GUARDIAN FURY', rangeX: 112, rangeY: 16, speed: 2.8 }
+    ]
+  },
   // Five spore dead-ends & patrolling hazards across temple vaults
   deadEnds: [
     { id: 'deadend-t-nw', x: 68, y: 266, radius: 17, pulse: 0.4 },
     { id: 'deadend-t-ne', x: 892, y: 266, radius: 17, pulse: 2.1 },
     { id: 'deadend-t-pw', x: 226, y: 248, radius: 16, pulse: 0.8, patrol: { axis: 'x', range: 34, speed: 2.25, phase: 0 } },
     { id: 'deadend-t-pe', x: 734, y: 248, radius: 16, pulse: 1.9, patrol: { axis: 'x', range: 34, speed: 2.25, phase: 3.14 } },
-    { id: 'deadend-t-pc', x: 480, y: 434, radius: 15, pulse: 2.7, patrol: { axis: 'x', range: 58, speed: 2.4, phase: 0.7 } }
+    { id: 'deadend-t-top', x: 480, y: 108, radius: 16, pulse: 2.7, patrol: { axis: 'x', range: 46, speed: 2.0, phase: 0.7 } }
   ]
 };
