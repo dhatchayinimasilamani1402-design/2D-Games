@@ -24,8 +24,11 @@
       const env = state.environment;
 
       this._drawCavernBackdrop(ctx, env);
+      this._drawAnimatedFronds(ctx, env);
+      this._drawAnimatedPolyps(ctx, env);
       this._drawBackgroundSilhouettes(ctx, env);
       this._drawFungalRoots(ctx, env);
+      this._drawLaneWalls(ctx, env);
       this._drawHyphaeNetwork(ctx, env);
       this._drawGate(ctx, env, state.gates.gate);
       this._drawDeadEnds(ctx, env, state.gates.deadEnds);
@@ -52,17 +55,29 @@
     _drawCavernBackdrop(ctx, env) {
       const { width: w, height: h, config } = this;
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, config.COLORS.BG_TOP);
-      grad.addColorStop(0.55, config.COLORS.BG_MID);
-      grad.addColorStop(1, config.COLORS.BG_BOTTOM);
+      if (env.bgTheme === 'split_mycelium') {
+        grad.addColorStop(0, '#050611');
+        grad.addColorStop(0.55, '#0b1224');
+        grad.addColorStop(1, '#14172b');
+      } else {
+        grad.addColorStop(0, config.COLORS.BG_TOP);
+        grad.addColorStop(0.55, config.COLORS.BG_MID);
+        grad.addColorStop(1, config.COLORS.BG_BOTTOM);
+      }
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      const pools = [
-        { x: 185, y: 155, r: 170, color: 'rgba(59, 244, 213, 0.08)' },
-        { x: 480, y: 310, r: 220, color: 'rgba(107, 229, 255, 0.07)' },
-        { x: 775, y: 155, r: 170, color: 'rgba(167, 139, 250, 0.08)' }
-      ];
+      const pools = env.bgTheme === 'split_mycelium'
+        ? [
+            { x: 220, y: 260, r: 260, color: 'rgba(59, 244, 213, 0.09)' },
+            { x: 740, y: 260, r: 260, color: 'rgba(167, 139, 250, 0.10)' },
+            { x: 480, y: 470, r: 190, color: 'rgba(255, 190, 77, 0.06)' }
+          ]
+        : [
+            { x: 185, y: 155, r: 170, color: 'rgba(59, 244, 213, 0.08)' },
+            { x: 480, y: 310, r: 220, color: 'rgba(107, 229, 255, 0.07)' },
+            { x: 775, y: 155, r: 170, color: 'rgba(167, 139, 250, 0.08)' }
+          ];
       for (const pool of pools) {
         const pulse = 1 + 0.06 * Math.sin(env.elapsed * 1.4);
         const radGrad = ctx.createRadialGradient(pool.x, pool.y, 10, pool.x, pool.y, pool.r * pulse);
@@ -71,6 +86,99 @@
         ctx.fillStyle = radGrad;
         ctx.fillRect(0, 0, w, h);
       }
+
+      if (env.bgTheme === 'split_mycelium') {
+        ctx.save();
+        ctx.font = '700 10px "Segoe UI", sans-serif';
+        ctx.letterSpacing = '1px';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(114, 247, 184, 0.45)';
+        ctx.fillText('LANE 1 · EMERALD CASCADE', 225, 42);
+        ctx.fillStyle = 'rgba(255, 190, 77, 0.45)';
+        ctx.fillText('LANE 2 · AMBER VAULT', 735, 42);
+        ctx.restore();
+      }
+    }
+
+    _drawAnimatedFronds(ctx, env) {
+      ctx.save();
+      for (const f of env.bgFronds) {
+        const sway = Math.sin(env.elapsed * f.speed + f.phase) * 18;
+        ctx.strokeStyle = f.color;
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.quadraticCurveTo(f.x + f.curve + sway * 0.5, f.y - f.height * 0.55, f.x + sway, f.y - f.height);
+        ctx.stroke();
+
+        // Bioluminescent frond tip
+        ctx.fillStyle = f.color;
+        ctx.beginPath();
+        ctx.arc(f.x + sway, f.y - f.height, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawAnimatedPolyps(ctx, env) {
+      ctx.save();
+      for (const p of env.bgPolyps) {
+        const pulse = 0.65 + 0.35 * Math.sin(env.elapsed * 2.2 + p.phase);
+        const color = p.lane === 'right' && env.bgTheme === 'split_mycelium'
+          ? this.config.COLORS.MUSHROOM_AMBER
+          : this.config.COLORS.MUSHROOM_CYAN;
+        ctx.globalAlpha = 0.28 * pulse;
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * (0.9 + 0.2 * pulse), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawLaneWalls(ctx, env) {
+      if (!env.laneWalls || env.laneWalls.length === 0) return;
+      ctx.save();
+      for (const w of env.laneWalls) {
+        this._roundRectPath(ctx, w.x, w.y, w.width, w.height, 10);
+        if (w.style === 'spine') {
+          ctx.fillStyle = '#0e1b2d';
+          ctx.strokeStyle = 'rgba(59, 244, 213, 0.45)';
+          ctx.shadowColor = 'rgba(59, 244, 213, 0.35)';
+          ctx.shadowBlur = 12;
+        } else if (w.style === 'pillar') {
+          ctx.fillStyle = '#1b1429';
+          ctx.strokeStyle = 'rgba(255, 190, 77, 0.52)';
+          ctx.shadowColor = 'rgba(167, 139, 250, 0.35)';
+          ctx.shadowBlur = 10;
+        } else {
+          ctx.fillStyle = '#0f2328';
+          ctx.strokeStyle = 'rgba(114, 247, 184, 0.45)';
+          ctx.shadowColor = 'rgba(59, 244, 213, 0.25)';
+          ctx.shadowBlur = 8;
+        }
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner organic fungal vein accent
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (w.width > w.height) {
+          ctx.moveTo(w.x + 12, w.y + w.height * 0.5);
+          ctx.lineTo(w.x + w.width - 12, w.y + w.height * 0.5);
+        } else {
+          ctx.moveTo(w.x + w.width * 0.5, w.y + 12);
+          ctx.lineTo(w.x + w.width * 0.5, w.y + w.height - 12);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     _drawBackgroundSilhouettes(ctx, env) {

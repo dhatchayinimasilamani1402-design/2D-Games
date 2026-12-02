@@ -113,6 +113,8 @@
           this._emit('selectSiphon', 0);
         } else if (code === 'Digit2') {
           this._emit('selectSiphon', 1);
+        } else if (code === 'Digit3') {
+          this._emit('selectSiphon', 2);
         }
       }
       this.keys.add(code);

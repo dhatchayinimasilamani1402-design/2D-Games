@@ -34,6 +34,7 @@
       this.tutorial = new ns.TutorialGuide();
       this.renderer = new ns.Renderer(this.canvas, this.config);
 
+      this.vesselHudNodes = [];
       this.completionAnim = this._createEmptyCompletionAnim();
 
       this._loop = this._loop.bind(this);
@@ -59,6 +60,14 @@
       };
     }
 
+    /** Switch active level (1 or 2) and refresh menu/HUD state. */
+    selectLevel(levelId) {
+      if (!ns.LEVELS || !ns.LEVELS[levelId]) return;
+      this.currentLevelId = levelId;
+      this._loadCurrentLevel();
+      this._syncMenuPicker();
+    }
+
     _loadCurrentLevel() {
       this.levelDef = ns.LEVELS ? ns.LEVELS[this.currentLevelId] : null;
       if (this.levelDef?.playerStart) {
@@ -73,6 +82,61 @@
       this.runTime = 0;
       this.timeRemaining = this.levelDef ? this.levelDef.timeLimit : 90;
       this.completionAnim = this._createEmptyCompletionAnim();
+      this._rebuildVesselHUD();
+      this._syncMenuPicker();
+    }
+
+    _rebuildVesselHUD() {
+      const container = this.ui.hudVessels;
+      if (!container) return;
+      container.innerHTML = '';
+      this.vesselHudNodes = [];
+
+      for (const v of this.environment.vessels) {
+        const pill = document.createElement('div');
+        pill.className = 'hud-pill vessel-pill';
+
+        const label = document.createElement('span');
+        label.className = 'hud-label';
+        label.textContent = v.label.toUpperCase();
+
+        const wrap = document.createElement('div');
+        wrap.className = 'vessel-bar-wrap';
+        const fill = document.createElement('div');
+        fill.className = 'vessel-bar-fill';
+        const tick = document.createElement('div');
+        tick.className = 'vessel-bar-target';
+        wrap.appendChild(fill);
+        wrap.appendChild(tick);
+
+        const text = document.createElement('span');
+        text.className = 'hud-value';
+
+        pill.appendChild(label);
+        pill.appendChild(wrap);
+        pill.appendChild(text);
+        container.appendChild(pill);
+
+        this.vesselHudNodes.push({ textEl: text, barEl: fill, tickEl: tick });
+      }
+    }
+
+    _syncMenuPicker() {
+      if (this.ui.btnSelectL1) {
+        this.ui.btnSelectL1.classList.toggle('active', this.currentLevelId === 1);
+      }
+      if (this.ui.btnSelectL2) {
+        this.ui.btnSelectL2.classList.toggle('active', this.currentLevelId === 2);
+      }
+      if (this.ui.btnStart) {
+        this.ui.btnStart.textContent = `Start Level ${this.currentLevelId}`;
+      }
+      if (this.ui.hudLevelLabel) {
+        this.ui.hudLevelLabel.textContent = `LEVEL ${this.currentLevelId}`;
+      }
+      if (this.ui.hudPhase && this.levelDef) {
+        this.ui.hudPhase.textContent = this.levelDef.name;
+      }
     }
 
     _bindUI() {
@@ -81,6 +145,22 @@
       this.ui.btnResume.addEventListener('click', () => this.resumeGame());
       this.ui.btnRestart.addEventListener('click', () => this.restartGame());
       this.ui.btnMenu.addEventListener('click', () => this.returnToMenu());
+
+      if (this.ui.btnSelectL1) {
+        this.ui.btnSelectL1.addEventListener('click', () => this.selectLevel(1));
+      }
+      if (this.ui.btnSelectL2) {
+        this.ui.btnSelectL2.addEventListener('click', () => this.selectLevel(2));
+      }
+      if (this.ui.btnWinNext) {
+        this.ui.btnWinNext.addEventListener('click', () => {
+          const nextId = this.currentLevelId + 1;
+          if (ns.LEVELS && ns.LEVELS[nextId]) {
+            this.selectLevel(nextId);
+            this.startGame();
+          }
+        });
+      }
 
       this.ui.btnWinRestart.addEventListener('click', () => this.restartGame());
       this.ui.btnWinMenu.addEventListener('click', () => this.returnToMenu());
@@ -92,8 +172,10 @@
         this._updateHUD();
       });
       this.ui.btnTips.addEventListener('click', () => {
-        this.tutorial.setDismissed(!this.tutorial.dismissed);
-        this._updateHUD();
+        if (this.currentLevelId === 1) {
+          this.tutorial.setDismissed(!this.tutorial.dismissed);
+          this._updateHUD();
+        }
       });
 
       this.ui.btnFlowDown.addEventListener('click', () => {
@@ -271,7 +353,7 @@
         ringTimer: 0,
         outcome
       };
-      this.gates.pushFeedback('Level 1 Complete! Ascending through the Mycelial Gate!', 'success');
+      this.gates.pushFeedback(`Level ${this.currentLevelId} Complete! Ascending through the Mycelial Gate!`, 'success');
       this._updateHUD();
     }
 
@@ -280,7 +362,6 @@
       anim.elapsed += dt;
       anim.progress = Math.min(1, anim.elapsed / this.config.COMPLETION_DURATION);
 
-      // Draw player pod smoothly toward portal center with celebratory spin
       const ease = 1 - Math.pow(1 - anim.progress, 3);
       this.player.x = anim.startX + (anim.x - anim.startX) * ease;
       this.player.y = anim.startY + (anim.y - anim.startY) * ease;
@@ -317,6 +398,13 @@
       this.state = outcome.result === 'won' ? this.config.STATES.WON : this.config.STATES.LOST;
       const statsText = `Time: ${this.runTime.toFixed(1)}s · Remaining: ${Math.max(0, this.timeRemaining).toFixed(1)}s · Mistakes: ${this.gates.mistakes}`;
       if (outcome.result === 'won') {
+        if (this.ui.winTitle) {
+          this.ui.winTitle.textContent = `Level ${this.currentLevelId} Complete!`;
+        }
+        if (this.ui.btnWinNext) {
+          const hasNext = Boolean(ns.LEVELS && ns.LEVELS[this.currentLevelId + 1]);
+          this.ui.btnWinNext.style.display = hasNext ? '' : 'none';
+        }
         this.ui.winReason.textContent = outcome.reason;
         this.ui.winStats.textContent = statsText;
       } else {
@@ -333,12 +421,19 @@
       this.ui.winOverlay.classList.toggle('hidden', this.state !== S.WON);
       this.ui.loseOverlay.classList.toggle('hidden', this.state !== S.LOST);
       this.ui.hud.classList.toggle('hidden', this.state === S.MENU);
+      if (this.ui.btnTips) {
+        this.ui.btnTips.style.display = this.currentLevelId === 1 ? '' : 'none';
+      }
     }
 
     _updateHUD() {
       const vessels = this.environment.vessels;
-      this._syncVesselHUD(vessels[0], this.ui.hudVesselA, this.ui.barVesselA, this.ui.tickVesselA);
-      this._syncVesselHUD(vessels[1], this.ui.hudVesselB, this.ui.barVesselB, this.ui.tickVesselB);
+      for (let i = 0; i < vessels.length; i++) {
+        const node = this.vesselHudNodes[i];
+        if (node) {
+          this._syncVesselHUD(vessels[i], node.textEl, node.barEl, node.tickEl);
+        }
+      }
 
       const siphon = this.water.getSelectedSiphon();
       this.ui.hudSiphonName.textContent = siphon.label.toUpperCase();
@@ -358,9 +453,8 @@
       this.ui.hudGate.classList.toggle('matched', gateOpen);
       this.ui.hudGate.classList.toggle('warn', !gateOpen);
 
-      const prompt = this.state === this.config.STATES.PLAYING
-        ? this.tutorial.getCurrentPrompt(this.environment, this.gates.gate)
-        : null;
+      const showTut = this.currentLevelId === 1 && this.state === this.config.STATES.PLAYING;
+      const prompt = showTut ? this.tutorial.getCurrentPrompt(this.environment, this.gates.gate) : null;
       this.ui.hudTutorial.classList.toggle('hidden', !prompt);
       if (prompt) {
         this.ui.tutorialStep.textContent = prompt.stepLabel;
@@ -408,11 +502,13 @@
         if (!outcome && this.timeRemaining <= 0) {
           outcome = this.gates.triggerTimeOut();
         }
-        this.tutorial.update(dt, {
-          player: this.player,
-          environment: this.environment,
-          gates: this.gates
-        });
+        if (this.currentLevelId === 1) {
+          this.tutorial.update(dt, {
+            player: this.player,
+            environment: this.environment,
+            gates: this.gates
+          });
+        }
         this._updateHUD();
 
         if (outcome) {
@@ -426,7 +522,7 @@
         this._updateCompletionAnimation(dt);
       }
 
-      const tutorialPrompt = this.state === this.config.STATES.PLAYING
+      const tutorialPrompt = (this.currentLevelId === 1 && this.state === this.config.STATES.PLAYING)
         ? this.tutorial.getCurrentPrompt(this.environment, this.gates.gate)
         : null;
 
@@ -451,15 +547,12 @@
     const elements = {
       canvas: document.getElementById('game-canvas'),
       hud: document.getElementById('hud'),
+      hudLevelLabel: document.getElementById('hud-level-label'),
+      hudPhase: document.getElementById('hud-phase'),
       hudTimer: document.getElementById('hud-timer'),
       hudVitality: document.getElementById('hud-vitality'),
       hudGate: document.getElementById('hud-gate'),
-      hudVesselA: document.getElementById('hud-vessel-a'),
-      hudVesselB: document.getElementById('hud-vessel-b'),
-      barVesselA: document.getElementById('bar-vessel-a'),
-      barVesselB: document.getElementById('bar-vessel-b'),
-      tickVesselA: document.getElementById('tick-vessel-a'),
-      tickVesselB: document.getElementById('tick-vessel-b'),
+      hudVessels: document.getElementById('hud-vessels'),
       hudSiphonName: document.getElementById('hud-siphon-name'),
       hudSiphonFlow: document.getElementById('hud-siphon-flow'),
       hudTutorial: document.getElementById('hud-tutorial'),
@@ -476,15 +569,19 @@
       pauseOverlay: document.getElementById('pause-overlay'),
       winOverlay: document.getElementById('win-overlay'),
       loseOverlay: document.getElementById('lose-overlay'),
+      winTitle: document.getElementById('win-title'),
       winReason: document.getElementById('win-reason'),
       winStats: document.getElementById('win-stats'),
       loseReason: document.getElementById('lose-reason'),
       loseStats: document.getElementById('lose-stats'),
+      btnSelectL1: document.getElementById('btn-select-l1'),
+      btnSelectL2: document.getElementById('btn-select-l2'),
       btnStart: document.getElementById('btn-start'),
       btnPause: document.getElementById('btn-pause'),
       btnResume: document.getElementById('btn-resume'),
       btnRestart: document.getElementById('btn-restart'),
       btnMenu: document.getElementById('btn-menu'),
+      btnWinNext: document.getElementById('btn-win-next'),
       btnWinRestart: document.getElementById('btn-win-restart'),
       btnWinMenu: document.getElementById('btn-win-menu'),
       btnLoseRestart: document.getElementById('btn-lose-restart'),

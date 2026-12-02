@@ -47,12 +47,15 @@
       this.vitality = this.config.PLAYER.MAX_VITALITY;
       this.invulnTimer = 0;
       this.mistakes = 0;
-      this.overflowWarned = { 0: false, 1: false };
-      this.emptyWarned = { 0: false, 1: false };
+      this.overflowWarned = {};
+      this.emptyWarned = {};
       this.wasGateOpen = false;
 
+      const count = this.env.vessels.length;
       this.feedback = {
-        text: 'Balance Vessel A & Vessel B water levels to unlock the Gate.',
+        text: count > 2
+          ? 'Split Mycelium: Balance all 3 vessels across both lanes to unlock the Gate!'
+          : 'Balance Vessel A & Vessel B water levels to unlock the Gate.',
         tone: 'info',
         timer: 4.5
       };
@@ -225,7 +228,12 @@
         }
       }
 
-      // 3. Solid collision with glass Water Vessels
+      // 3. Solid collision with Lane Walls (dual-lane dividers, shelves, pillars)
+      for (const wall of this.env.laneWalls) {
+        this._resolveCircleRect(player, wall.x, wall.y, wall.width, wall.height, 0.3);
+      }
+
+      // 4. Solid collision with glass Water Vessels
       for (const v of this.env.vessels) {
         this._resolveCircleRect(
           player,

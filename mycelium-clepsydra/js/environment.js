@@ -1,6 +1,7 @@
 /**
  * Subterranean fungal forest environment, glowing mushrooms, roots,
- * hyphae network strands, water-drip siphons, water vessels, and particles.
+ * dual-lane structures, hyphae network strands, water-drip siphons,
+ * water vessels, and animated fungal backgrounds.
  */
 (function (ns) {
   'use strict';
@@ -20,7 +21,9 @@
       this.bgSilhouettes = this._createBackgroundSilhouettes();
       this.roots = this._createFungalRoots();
       this.mushrooms = this._createGlowingMushrooms();
-      this.particles = this._createParticles(58);
+      this.particles = this._createParticles(60);
+      this.bgFronds = this._createAnimatedFronds();
+      this.bgPolyps = this._createAnimatedPolyps();
 
       this.reset();
     }
@@ -34,6 +37,8 @@
     /** Reset siphons, vessels, hyphae flow states, and animated droplets. */
     reset() {
       this.elapsed = 0;
+      this.bgTheme = this.levelDef?.bgTheme || 'awakening';
+      this.laneWalls = (this.levelDef?.laneWalls || []).map((w) => ({ ...w }));
       this.siphons = this._createSiphons();
       this.junctions = this._createJunctions();
       this.vessels = this._createVessels();
@@ -71,6 +76,30 @@
         { x1: 890, y1: 562, cx1: 820, cy1: 445, cx2: 765, cy2: 330, x2: 755, y2: 195 },
         { x1: 310, y1: 18, cx1: 360, cy1: 110, cx2: 410, cy2: 160, x2: 465, y2: 205 },
         { x1: 640, y1: 18, cx1: 610, cy1: 105, cx2: 560, cy2: 165, x2: 515, y2: 205 }
+      ];
+    }
+
+    /** Swaying giant fungal background fronds for atmospheric depth. */
+    _createAnimatedFronds() {
+      return [
+        { x: 52, y: 552, height: 145, curve: 26, speed: 1.2, phase: 0.3, color: 'rgba(59, 244, 213, 0.14)' },
+        { x: 215, y: 552, height: 115, curve: -22, speed: 1.5, phase: 1.7, color: 'rgba(114, 247, 184, 0.12)' },
+        { x: 405, y: 552, height: 132, curve: 20, speed: 1.1, phase: 2.4, color: 'rgba(59, 244, 213, 0.12)' },
+        { x: 555, y: 552, height: 136, curve: -24, speed: 1.3, phase: 0.9, color: 'rgba(167, 139, 250, 0.14)' },
+        { x: 745, y: 552, height: 120, curve: 24, speed: 1.6, phase: 2.1, color: 'rgba(255, 190, 77, 0.13)' },
+        { x: 905, y: 552, height: 150, curve: -28, speed: 1.15, phase: 3.0, color: 'rgba(167, 139, 250, 0.14)' }
+      ];
+    }
+
+    /** Pulsing bioluminescent wall polyps along the subterranean cavern. */
+    _createAnimatedPolyps() {
+      return [
+        { x: 42, y: 120, r: 9, phase: 0.2, lane: 'left' },
+        { x: 44, y: 410, r: 11, phase: 1.4, lane: 'left' },
+        { x: 388, y: 122, r: 8, phase: 2.2, lane: 'left' },
+        { x: 572, y: 126, r: 9, phase: 0.7, lane: 'right' },
+        { x: 916, y: 118, r: 10, phase: 1.9, lane: 'right' },
+        { x: 914, y: 390, r: 11, phase: 2.8, lane: 'right' }
       ];
     }
 
@@ -112,7 +141,6 @@
       return particles;
     }
 
-    /** Player-controllable water-drip siphons with initial flow rates. */
     _createSiphons() {
       const source = this.levelDef?.siphons || [
         { id: 'siphon-west', label: 'Siphon W', x: 185, y: 150, radius: 25, active: true, flowRate: 0.34 },
@@ -120,11 +148,10 @@
       ];
       return source.map((s, idx) => ({
         ...s,
-        dripTimer: idx === 0 ? 0.1 : 0.28
+        dripTimer: idx * 0.16
       }));
     }
 
-    /** Hyphae relay junctions guiding flow across the forest canopy. */
     _createJunctions() {
       const source = this.levelDef?.junctions || [
         { id: 'node-w1', x: 325, y: 240, radius: 13 },
@@ -134,7 +161,6 @@
       return source.map((j) => ({ ...j }));
     }
 
-    /** Target water vessels with current fill, smoothed displayFill, and bubbles. */
     _createVessels() {
       const source = this.levelDef?.vessels || [
         { id: 'vessel-left', label: 'Vessel A', shortLabel: 'A', x: 325, y: 430, width: 68, height: 96, fill: 0.32, target: 0.65 },
@@ -149,20 +175,45 @@
       }));
     }
 
-    /** Curved fungal hyphae strands connecting siphons, junctions, and vessels. */
+    _resolveEndpoint(type, idx) {
+      if (type === 'siphon') return this.siphons[idx];
+      if (type === 'junction') return this.junctions[idx];
+      const v = this.vessels[idx];
+      return { x: v.x, y: v.y - v.height * 0.5 };
+    }
+
     _createHyphaeLinks() {
+      if (this.levelDef?.hyphaeDefs) {
+        return this.levelDef.hyphaeDefs.map((def) => {
+          const siphon = this.siphons[def.siphonIndex];
+          const baseFlow = siphon && siphon.active ? siphon.flowRate : 0;
+          const weight = def.weight !== undefined ? def.weight : 1;
+          return {
+            from: this._resolveEndpoint(def.fromType, def.fromIdx),
+            to: this._resolveEndpoint(def.toType, def.toIdx),
+            cpX: def.cpX,
+            cpY: def.cpY,
+            phase: def.phase || 0,
+            siphonIndex: def.siphonIndex,
+            vesselIndex: def.vesselIndex,
+            weight,
+            flow: baseFlow * weight
+          };
+        });
+      }
+
       const s = this.siphons;
       const j = this.junctions;
       const v = this.vessels;
       return [
-        { from: s[0], to: j[0], cpX: 235, cpY: 220, phase: 0.0, siphonIndex: 0, flow: s[0].flowRate },
-        { from: s[1], to: j[2], cpX: 725, cpY: 220, phase: 0.35, siphonIndex: 1, flow: s[1].flowRate },
-        { from: j[0], to: j[1], cpX: 405, cpY: 235, phase: 0.6, siphonIndex: 0, flow: s[0].flowRate },
-        { from: j[2], to: j[1], cpX: 555, cpY: 235, phase: 0.15, siphonIndex: 1, flow: s[1].flowRate },
-        { from: j[0], to: { x: v[0].x, y: v[0].y - v[0].height * 0.5 }, cpX: 295, cpY: 325, phase: 0.45, siphonIndex: 0, vesselIndex: 0, flow: s[0].flowRate },
-        { from: j[1], to: { x: v[0].x, y: v[0].y - v[0].height * 0.5 }, cpX: 410, cpY: 360, phase: 0.8, siphonIndex: 1, vesselIndex: 0, flow: s[1].flowRate * 0.28 },
-        { from: j[2], to: { x: v[1].x, y: v[1].y - v[1].height * 0.5 }, cpX: 665, cpY: 325, phase: 0.25, siphonIndex: 1, vesselIndex: 1, flow: s[1].flowRate },
-        { from: j[1], to: { x: v[1].x, y: v[1].y - v[1].height * 0.5 }, cpX: 550, cpY: 360, phase: 0.7, siphonIndex: 0, vesselIndex: 1, flow: s[0].flowRate * 0.28 }
+        { from: s[0], to: j[0], cpX: 235, cpY: 220, phase: 0.0, siphonIndex: 0, weight: 1.0, flow: s[0].flowRate },
+        { from: s[1], to: j[2], cpX: 725, cpY: 220, phase: 0.35, siphonIndex: 1, weight: 1.0, flow: s[1].flowRate },
+        { from: j[0], to: j[1], cpX: 405, cpY: 235, phase: 0.6, siphonIndex: 0, weight: 1.0, flow: s[0].flowRate },
+        { from: j[2], to: j[1], cpX: 555, cpY: 235, phase: 0.15, siphonIndex: 1, weight: 1.0, flow: s[1].flowRate },
+        { from: j[0], to: { x: v[0].x, y: v[0].y - v[0].height * 0.5 }, cpX: 295, cpY: 325, phase: 0.45, siphonIndex: 0, vesselIndex: 0, weight: 1.0, flow: s[0].flowRate },
+        { from: j[1], to: { x: v[0].x, y: v[0].y - v[0].height * 0.5 }, cpX: 410, cpY: 360, phase: 0.8, siphonIndex: 1, vesselIndex: 0, weight: 0.28, flow: s[1].flowRate * 0.28 },
+        { from: j[2], to: { x: v[1].x, y: v[1].y - v[1].height * 0.5 }, cpX: 665, cpY: 325, phase: 0.25, siphonIndex: 1, vesselIndex: 1, weight: 1.0, flow: s[1].flowRate },
+        { from: j[1], to: { x: v[1].x, y: v[1].y - v[1].height * 0.5 }, cpX: 550, cpY: 360, phase: 0.7, siphonIndex: 0, vesselIndex: 1, weight: 0.28, flow: s[0].flowRate * 0.28 }
       ];
     }
 

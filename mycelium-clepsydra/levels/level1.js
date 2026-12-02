@@ -7,9 +7,11 @@ window.HyphaeRush.LEVELS = window.HyphaeRush.LEVELS || {};
 window.HyphaeRush.LEVELS[1] = {
   id: 1,
   name: 'Fungal Awakening',
-  subtitle: 'Tutorial · Basic Water & Gate Timing',
+  subtitle: 'Level 1 · Basic Water & Gate Timing',
+  bgTheme: 'awakening',
   timeLimit: 90,
   playerStart: { x: 480, y: 200 },
+  laneWalls: [],
   siphons: [
     { id: 'siphon-west', label: 'Siphon W', x: 185, y: 150, radius: 25, active: true, flowRate: 0.34 },
     { id: 'siphon-east', label: 'Siphon E', x: 775, y: 150, radius: 25, active: true, flowRate: 0.34 }
@@ -22,6 +24,16 @@ window.HyphaeRush.LEVELS[1] = {
   vessels: [
     { id: 'vessel-left', label: 'Vessel A', shortLabel: 'A', x: 325, y: 430, width: 68, height: 96, fill: 0.32, target: 0.65 },
     { id: 'vessel-right', label: 'Vessel B', shortLabel: 'B', x: 635, y: 430, width: 68, height: 96, fill: 0.28, target: 0.50 }
+  ],
+  hyphaeDefs: [
+    { fromType: 'siphon', fromIdx: 0, toType: 'junction', toIdx: 0, cpX: 235, cpY: 220, phase: 0.0, siphonIndex: 0, weight: 1.0 },
+    { fromType: 'siphon', fromIdx: 1, toType: 'junction', toIdx: 2, cpX: 725, cpY: 220, phase: 0.35, siphonIndex: 1, weight: 1.0 },
+    { fromType: 'junction', fromIdx: 0, toType: 'junction', toIdx: 1, cpX: 405, cpY: 235, phase: 0.6, siphonIndex: 0, weight: 1.0 },
+    { fromType: 'junction', fromIdx: 2, toType: 'junction', toIdx: 1, cpX: 555, cpY: 235, phase: 0.15, siphonIndex: 1, weight: 1.0 },
+    { fromType: 'junction', fromIdx: 0, toType: 'vessel', toIdx: 0, cpX: 295, cpY: 325, phase: 0.45, siphonIndex: 0, vesselIndex: 0, weight: 1.0 },
+    { fromType: 'junction', fromIdx: 1, toType: 'vessel', toIdx: 0, cpX: 410, cpY: 360, phase: 0.8, siphonIndex: 1, vesselIndex: 0, weight: 0.28 },
+    { fromType: 'junction', fromIdx: 2, toType: 'vessel', toIdx: 1, cpX: 665, cpY: 325, phase: 0.25, siphonIndex: 1, vesselIndex: 1, weight: 1.0 },
+    { fromType: 'junction', fromIdx: 1, toType: 'vessel', toIdx: 1, cpX: 550, cpY: 360, phase: 0.7, siphonIndex: 0, vesselIndex: 1, weight: 0.28 }
   ],
   gate: {
     x: 480,

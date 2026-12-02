@@ -125,16 +125,13 @@
       this.adjustFlow(step, targetIndex);
     }
 
-    /** Propagate siphon rates onto hyphae links. */
+    /** Propagate siphon rates onto hyphae links using per-link weights. */
     _syncLinkFlows() {
       for (const link of this.env.hyphaeLinks) {
         const siphon = this.env.siphons[link.siphonIndex];
         const baseFlow = siphon && siphon.active ? siphon.flowRate : 0;
-        const isCrossFeed = link.vesselIndex !== undefined && (
-          (link.siphonIndex === 0 && link.vesselIndex === 1) ||
-          (link.siphonIndex === 1 && link.vesselIndex === 0)
-        );
-        link.flow = isCrossFeed ? baseFlow * 0.28 : baseFlow;
+        const weight = link.weight !== undefined ? link.weight : 1;
+        link.flow = baseFlow * weight;
       }
     }
 
@@ -168,18 +165,20 @@
       this.updateHover(input.pointer.x, input.pointer.y);
       this._syncLinkFlows();
 
-      // Compute incoming water for each vessel from active hyphae links
+      // Compute incoming water for each vessel weighted by total incoming link capacity
       const inflows = this.env.vessels.map(() => 0);
+      const totalWeights = this.env.vessels.map(() => 0);
       for (const link of this.env.hyphaeLinks) {
         if (link.vesselIndex !== undefined) {
           inflows[link.vesselIndex] += link.flow;
+          totalWeights[link.vesselIndex] += link.weight !== undefined ? link.weight : 1;
         }
       }
 
       for (let i = 0; i < this.env.vessels.length; i++) {
         const vessel = this.env.vessels[i];
-        // Normalize inflow (primary feed + 28% cross-feed)
-        const netInflow = (inflows[i] / 1.28) * this.cfg.MAX_INFLOW_RATE;
+        const normWeight = Math.max(1, totalWeights[i]);
+        const netInflow = (inflows[i] / normWeight) * this.cfg.MAX_INFLOW_RATE;
         vessel.inflow = netInflow;
 
         // Water level rises with siphon flow and gently drains via soil seepage
