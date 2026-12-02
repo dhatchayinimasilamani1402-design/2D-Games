@@ -199,6 +199,7 @@
             siphonIndex: def.siphonIndex,
             vesselIndex: def.vesselIndex,
             barrierId: def.barrierId || null,
+            channel: Boolean(def.channel),
             throttled: false,
             weight,
             flow: baseFlow * weight

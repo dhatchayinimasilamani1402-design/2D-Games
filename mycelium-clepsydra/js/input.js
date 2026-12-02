@@ -174,19 +174,23 @@
     }
 
     /**
-     * Simultaneous dual-siphon adjustments:
+     * Simultaneous multi-siphon adjustments:
      * Index 0 (Siphon 1): Z (-), X (+)
      * Index 1 (Siphon 2): C (-), V (+)
-     * @returns {[number, number]}
+     * Index 2 (Siphon 3): B (-), N (+)
+     * @returns {[number, number, number]}
      */
     getDualSiphonDirections() {
       let d0 = 0;
       let d1 = 0;
+      let d2 = 0;
       if (this.keys.has('KeyX')) d0 += 1;
       if (this.keys.has('KeyZ')) d0 -= 1;
       if (this.keys.has('KeyV')) d1 += 1;
       if (this.keys.has('KeyC')) d1 -= 1;
-      return [d0, d1];
+      if (this.keys.has('KeyN')) d2 += 1;
+      if (this.keys.has('KeyB')) d2 -= 1;
+      return [d0, d1, d2];
     }
 
     /**

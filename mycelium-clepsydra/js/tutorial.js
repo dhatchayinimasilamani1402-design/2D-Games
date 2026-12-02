@@ -37,7 +37,7 @@
         this._updateLevel2(state);
         return;
       }
-      if (this.levelId === 3) {
+      if (this.levelId === 3 || this.levelId === 4) {
         this.step = state.gates.gate.open ? 1 : 0;
         return;
       }
@@ -105,6 +105,21 @@
         return {
           stepLabel: 'OBJ 1 / 2',
           text: 'Tune Siphon W (Z/X) & Siphon E (C/V) to match Vessels A (76%), C (56%) & B (34%); Amber/Cyan barriers throttle conduits!',
+          target: null
+        };
+      }
+      if (this.levelId === 4) {
+        const gate = gatesOrGate.gate || gatesOrGate;
+        if (gate.open) {
+          return {
+            stepLabel: 'OBJ 2 / 2',
+            text: 'All 4 Deep Hyphae vessels balanced! Navigate the branching channels into the open Gate!',
+            target: { x: gate.x, y: gate.y, r: 58, label: 'ENTER GATE' }
+          };
+        }
+        return {
+          stepLabel: 'OBJ 1 / 2',
+          text: 'Balance Vessels A (68%), B (44%), C (58%) & D (74%) across interconnected channels via Siphons W (Z/X), C (C/V) & E (B/N)!',
           target: null
         };
       }

@@ -232,6 +232,9 @@
       if (this.ui.btnSelectL3) {
         this.ui.btnSelectL3.classList.toggle('active', this.currentLevelId === 3);
       }
+      if (this.ui.btnSelectL4) {
+        this.ui.btnSelectL4.classList.toggle('active', this.currentLevelId === 4);
+      }
       if (this.ui.btnStart) {
         this.ui.btnStart.textContent = `Start Level ${this.currentLevelId}`;
       }
@@ -244,8 +247,12 @@
       this._syncLevelRecordMeta(1, this.ui.chipMetaL1);
       this._syncLevelRecordMeta(2, this.ui.chipMetaL2);
       this._syncLevelRecordMeta(3, this.ui.chipMetaL3);
+      this._syncLevelRecordMeta(4, this.ui.chipMetaL4);
       if (this.ui.menuObjective) {
-        if (this.currentLevelId === 3) {
+        if (this.currentLevelId === 4) {
+          this.ui.menuObjective.textContent =
+            'Level 4 Objective: Navigate the interconnected Deep Hyphae network, balance all 4 Vessels (A 68%, B 44%, C 58%, D 74%) via 3 Siphons, and breach the Abyssal Gate!';
+        } else if (this.currentLevelId === 3) {
           this.ui.menuObjective.textContent =
             'Level 3 Objective: Time Cyan/Amber/Red barriers to balance Vessels A (76%), C (56%) & B (34%), avoid moving & dead-end spores, and enter the Gate in Cyan Phase!';
         } else if (this.currentLevelId === 2) {
@@ -296,6 +303,9 @@
       }
       if (this.ui.btnSelectL3) {
         this.ui.btnSelectL3.addEventListener('click', () => this.selectLevel(3));
+      }
+      if (this.ui.btnSelectL4) {
+        this.ui.btnSelectL4.addEventListener('click', () => this.selectLevel(4));
       }
       if (this.ui.btnWinNext) {
         this.ui.btnWinNext.addEventListener('click', () => {
@@ -880,9 +890,11 @@
       chipMetaL1: document.getElementById('chip-meta-l1'),
       chipMetaL2: document.getElementById('chip-meta-l2'),
       chipMetaL3: document.getElementById('chip-meta-l3'),
+      chipMetaL4: document.getElementById('chip-meta-l4'),
       btnSelectL1: document.getElementById('btn-select-l1'),
       btnSelectL2: document.getElementById('btn-select-l2'),
       btnSelectL3: document.getElementById('btn-select-l3'),
+      btnSelectL4: document.getElementById('btn-select-l4'),
       btnStart: document.getElementById('btn-start'),
       btnSound: document.getElementById('btn-sound'),
       btnPause: document.getElementById('btn-pause'),

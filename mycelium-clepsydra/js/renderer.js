@@ -67,6 +67,10 @@
         grad.addColorStop(0, '#09040f');
         grad.addColorStop(0.55, '#160b24');
         grad.addColorStop(1, '#1f0d1e');
+      } else if (env.bgTheme === 'deep_hyphae') {
+        grad.addColorStop(0, '#02040b');
+        grad.addColorStop(0.5, '#071226');
+        grad.addColorStop(1, '#0d1b31');
       } else {
         grad.addColorStop(0, config.COLORS.BG_TOP);
         grad.addColorStop(0.55, config.COLORS.BG_MID);
@@ -87,11 +91,17 @@
               { x: 480, y: 340, r: 245, color: 'rgba(244, 63, 94, 0.09)' },
               { x: 795, y: 185, r: 210, color: 'rgba(245, 158, 11, 0.08)' }
             ]
-          : [
-              { x: 185, y: 155, r: 170, color: 'rgba(59, 244, 213, 0.08)' },
-              { x: 480, y: 310, r: 220, color: 'rgba(107, 229, 255, 0.07)' },
-              { x: 775, y: 155, r: 170, color: 'rgba(167, 139, 250, 0.08)' }
-            ]);
+          : (env.bgTheme === 'deep_hyphae'
+            ? [
+                { x: 140, y: 220, r: 220, color: 'rgba(56, 189, 248, 0.09)' },
+                { x: 480, y: 290, r: 270, color: 'rgba(59, 244, 213, 0.09)' },
+                { x: 820, y: 220, r: 220, color: 'rgba(192, 132, 252, 0.09)' }
+              ]
+            : [
+                { x: 185, y: 155, r: 170, color: 'rgba(59, 244, 213, 0.08)' },
+                { x: 480, y: 310, r: 220, color: 'rgba(107, 229, 255, 0.07)' },
+                { x: 775, y: 155, r: 170, color: 'rgba(167, 139, 250, 0.08)' }
+              ]));
       for (const pool of pools) {
         const pulse = 1 + 0.06 * Math.sin(env.elapsed * 1.4);
         const radGrad = ctx.createRadialGradient(pool.x, pool.y, 10, pool.x, pool.y, pool.r * pulse);
@@ -237,12 +247,15 @@
         const ey = link.to.y;
         const flow = link.flow || 0;
         const throttled = Boolean(link.throttled);
+        const isChannel = Boolean(link.channel);
 
         ctx.strokeStyle = throttled
           ? 'rgba(245, 158, 11, 0.25)'
-          : `rgba(59, 244, 213, ${(0.12 + flow * 0.34).toFixed(2)})`;
-        ctx.lineWidth = throttled ? 3 : 4 + flow * 4.5;
-        ctx.shadowColor = throttled ? '#f59e0b' : this.config.COLORS.HYPHA_GLOW;
+          : (isChannel
+            ? `rgba(107, 229, 255, ${(0.18 + flow * 0.36).toFixed(2)})`
+            : `rgba(59, 244, 213, ${(0.12 + flow * 0.32).toFixed(2)})`);
+        ctx.lineWidth = throttled ? 3 : (isChannel ? 6.5 + flow * 5 : 3.5 + flow * 3.8);
+        ctx.shadowColor = throttled ? '#f59e0b' : (isChannel ? this.config.COLORS.WATER_TOP : this.config.COLORS.HYPHA_GLOW);
         ctx.shadowBlur = throttled ? 4 : 6 + flow * 12;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
