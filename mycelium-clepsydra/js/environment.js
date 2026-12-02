@@ -225,9 +225,10 @@
     update(dt) {
       this.elapsed += dt;
 
+      const stormMult = this.bgTheme === 'sporestorm' ? 1.65 : 1;
       for (const p of this.particles) {
-        p.x += (p.vx + Math.sin(this.elapsed + p.phase) * 5) * dt;
-        p.y += p.vy * dt;
+        p.x += (p.vx * stormMult + Math.sin(this.elapsed * stormMult + p.phase) * 7) * dt;
+        p.y += p.vy * stormMult * dt;
         p.phase += dt * 2.4;
         if (p.y < -12) {
           p.y = this.height - 46;

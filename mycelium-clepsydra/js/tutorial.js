@@ -87,16 +87,24 @@
       }
       if (this.levelId === 3) {
         const gate = gatesOrGate.gate || gatesOrGate;
+        const cp = gatesOrGate.colorPhase;
         if (gate.open) {
           return {
             stepLabel: 'OBJ 2 / 2',
-            text: 'Gate is OPEN! Time the Red Barrier cycle and enter the Sporestorm Gate!',
+            text: 'Cyan Phase & Vessels Matched! Time the Red Barrier opening and dash straight into the Sporestorm Gate!',
             target: { x: gate.x, y: gate.y, r: 58, label: 'ENTER GATE' }
+          };
+        }
+        if (gate.vesselsMatched && cp && cp.current !== 'cyan') {
+          return {
+            stepLabel: 'WAIT PHASE',
+            text: `Vessels balanced! Hold steady during ${cp.current.toUpperCase()} Phase — Gate unlocks in CYAN Phase (${cp.timer.toFixed(1)}s)!`,
+            target: null
           };
         }
         return {
           stepLabel: 'OBJ 1 / 2',
-          text: 'Match Vessels A (76%), C (62%) & B (34%) using barrier-gated siphons (Z/X & C/V) while dodging moving & dead-end spores!',
+          text: 'Tune Siphon W (Z/X) & Siphon E (C/V) to match Vessels A (76%), C (56%) & B (34%); Amber/Cyan barriers throttle conduits!',
           target: null
         };
       }

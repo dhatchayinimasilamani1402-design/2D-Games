@@ -247,7 +247,7 @@
       if (this.ui.menuObjective) {
         if (this.currentLevelId === 3) {
           this.ui.menuObjective.textContent =
-            'Level 3 Objective: Time Cyan/Amber/Red barriers to balance Vessels A (76%), C (62%) & B (34%), avoid moving & dead-end spores, and enter the Gate in Cyan Phase!';
+            'Level 3 Objective: Time Cyan/Amber/Red barriers to balance Vessels A (76%), C (56%) & B (34%), avoid moving & dead-end spores, and enter the Gate in Cyan Phase!';
         } else if (this.currentLevelId === 2) {
           this.ui.menuObjective.textContent =
             'Level 2 Objective: Balance Vessel A (72%) in Lane 1 & Vessel B (42%) in Lane 2 simultaneously, then breach both Emerald & Amber Gates within 12s!';
@@ -598,7 +598,9 @@
           this.ui.btnLoseRecover.textContent = `Recover Safe Point (${this.recoveriesLeft} left)`;
         }
         if (this.ui.loseTip) {
-          if (this.currentLevelId === 2 && this.gates.incorrectGateOpenings > 0) {
+          if (this.currentLevelId === 3) {
+            this.ui.loseTip.textContent = 'Tip: Steady Siphon W near ~42% and Siphon E near ~32%, wait for Cyan Phase + Red Barrier drop, and avoid dead-end alcoves!';
+          } else if (this.currentLevelId === 2 && this.gates.incorrectGateOpenings > 0) {
             this.ui.loseTip.textContent = 'Tip: Only enter a Gate after its lane vessel reaches its amber target line, then breach the 2nd Gate within 12s!';
           } else if (this.timeRemaining <= 0) {
             this.ui.loseTip.textContent = this.currentLevelId === 2

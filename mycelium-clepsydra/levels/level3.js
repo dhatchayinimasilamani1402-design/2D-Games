@@ -10,9 +10,9 @@ window.HyphaeRush.LEVELS[3] = {
   subtitle: 'Level 3 · Advanced Water & Barrier Timing',
   difficulty: 'Hard',
   bgTheme: 'sporestorm',
-  timeLimit: 105,
-  parTime: 65,
-  targetTolerance: 0.038,
+  timeLimit: 110,
+  parTime: 68,
+  targetTolerance: 0.042,
   dripSpeedMultiplier: 1.55,
   surgeThreshold: 30,
   surgeMaxBoost: 0.25,
@@ -31,9 +31,14 @@ window.HyphaeRush.LEVELS[3] = {
     // Upper passage frame funneling into color-coded barrier chambers
     { id: 'storm-wall-w', x: 265, y: 36, width: 26, height: 175, style: 'pillar' },
     { id: 'storm-wall-e', x: 669, y: 36, width: 26, height: 175, style: 'pillar' },
-    // Lower cavern anchor shelves framing the exit gate
+    // Upper chamber stalagmite baffles routing around central Vessel C
+    { id: 'storm-rock-w', x: 365, y: 175, width: 32, height: 32, style: 'pillar' },
+    { id: 'storm-rock-e', x: 563, y: 175, width: 32, height: 32, style: 'pillar' },
+    // Lower cavern anchor shelves & gate chamber side walls (forces Red Barrier crossing)
     { id: 'storm-shelf-w', x: 18, y: 345, width: 175, height: 24, style: 'shelf' },
-    { id: 'storm-shelf-e', x: 767, y: 345, width: 175, height: 24, style: 'shelf' }
+    { id: 'storm-shelf-e', x: 767, y: 345, width: 175, height: 24, style: 'shelf' },
+    { id: 'storm-gate-wall-w', x: 318, y: 365, width: 22, height: 185, style: 'spine' },
+    { id: 'storm-gate-wall-e', x: 620, y: 365, width: 22, height: 185, style: 'spine' }
   ],
   // Color-coded cycling barriers: Cyan, Amber, and Red
   barriers: [
@@ -41,7 +46,7 @@ window.HyphaeRush.LEVELS[3] = {
     { id: 'b-cyan-e', type: 'cyan', x: 672, y: 218, width: 20, height: 118, cycleDuration: 4.8, activeRatio: 0.45, phaseOffset: 0.5 },
     { id: 'b-amber-w', type: 'amber', x: 34, y: 242, width: 195, height: 18, cycleDuration: 5.2, activeRatio: 0.42, phaseOffset: 0.25 },
     { id: 'b-amber-e', type: 'amber', x: 731, y: 242, width: 195, height: 18, cycleDuration: 5.2, activeRatio: 0.42, phaseOffset: 0.75 },
-    { id: 'b-red-center', type: 'red', x: 335, y: 365, width: 290, height: 18, cycleDuration: 5.6, activeRatio: 0.44, phaseOffset: 0.1 }
+    { id: 'b-red-center', type: 'red', x: 340, y: 365, width: 280, height: 18, cycleDuration: 5.6, activeRatio: 0.44, phaseOffset: 0.1 }
   ],
   siphons: [
     { id: 'siphon-storm-w', label: 'Siphon W', x: 145, y: 128, radius: 25, active: true, flowRate: 0.48 },
@@ -57,7 +62,7 @@ window.HyphaeRush.LEVELS[3] = {
       id: 'vessel-storm-a',
       label: 'Vessel A',
       shortLabel: 'A',
-      x: 280,
+      x: 256,
       y: 448,
       width: 64,
       height: 92,
@@ -74,16 +79,16 @@ window.HyphaeRush.LEVELS[3] = {
       y: 260,
       width: 60,
       height: 84,
-      fill: 0.24,
-      target: 0.62,
-      drainRate: 0.062,
+      fill: 0.55,
+      target: 0.56,
+      drainRate: 0.058,
       maxInflowRate: 0.22
     },
     {
       id: 'vessel-storm-b',
       label: 'Vessel B',
       shortLabel: 'B',
-      x: 680,
+      x: 704,
       y: 448,
       width: 64,
       height: 92,
