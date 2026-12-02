@@ -87,6 +87,7 @@
       this.timingPenalties = 0;
       this.timePenaltyTotal = 0;
       this.pendingTimePenalty = 0;
+      this.scorePenaltyTotal = 0;
       this.overflowWarned = {};
       this.emptyWarned = {};
 
@@ -129,12 +130,16 @@
       }
     }
 
-    /** Record a countdown timing penalty in seconds. */
-    applyTimePenalty(seconds) {
-      if (seconds <= 0) return;
-      this.timingPenalties += 1;
-      this.timePenaltyTotal += seconds;
-      this.pendingTimePenalty += seconds;
+    /** Record a countdown timing penalty in seconds and optional direct score penalty. */
+    applyTimePenalty(seconds, scorePoints = 0) {
+      if (seconds > 0) {
+        this.timingPenalties += 1;
+        this.timePenaltyTotal += seconds;
+        this.pendingTimePenalty += seconds;
+      }
+      if (scorePoints > 0) {
+        this.scorePenaltyTotal += scorePoints;
+      }
     }
 
     /** Drain pending timing penalty seconds to apply to level countdown. */

@@ -10,21 +10,42 @@ window.HyphaeRush.LEVELS[4] = {
   subtitle: 'Level 4 · Interconnected Network Challenges',
   difficulty: 'Expert',
   bgTheme: 'deep_hyphae',
-  timeLimit: 130,
-  parTime: 82,
+  timeLimit: 135,
+  parTime: 85,
   targetTolerance: 0.045,
-  dripSpeedMultiplier: 1.35,
+  dripSpeedMultiplier: 1.45,
   surgeThreshold: 35,
-  surgeMaxBoost: 0.22,
+  surgeMaxBoost: 0.25,
   playerStart: { x: 480, y: 152 },
-  // Challenging barrier combinations across branching channels & gate approaches
+  // Faster Red-Amber-Cyan color phase cycles for Level 4 gates
+  colorPhases: {
+    enabled: true,
+    startPhase: 'cyan',
+    order: ['red', 'amber', 'cyan'],
+    durations: {
+      red: 2.2,
+      amber: 1.3,
+      cyan: 3.8
+    }
+  },
+  // Faster challenging barrier combinations across branching channels & gate approaches
   barriers: [
-    { id: 'b4-amber-nw', type: 'amber', x: 20, y: 245, width: 170, height: 16, cycleDuration: 4.8, activeRatio: 0.45, phaseOffset: 0.0 },
-    { id: 'b4-cyan-ne', type: 'cyan', x: 770, y: 245, width: 170, height: 16, cycleDuration: 4.8, activeRatio: 0.45, phaseOffset: 0.5 },
-    { id: 'b4-cyan-w', type: 'cyan', x: 362, y: 270, width: 18, height: 105, cycleDuration: 4.4, activeRatio: 0.48, phaseOffset: 0.2 },
-    { id: 'b4-amber-e', type: 'amber', x: 580, y: 270, width: 18, height: 105, cycleDuration: 4.4, activeRatio: 0.48, phaseOffset: 0.7 },
-    { id: 'b4-red-top', type: 'red', x: 340, y: 145, width: 18, height: 95, cycleDuration: 5.4, activeRatio: 0.40, phaseOffset: 0.4 },
-    { id: 'b4-red-nexus', type: 'red', x: 395, y: 416, width: 170, height: 16, cycleDuration: 5.0, activeRatio: 0.44, phaseOffset: 0.15 }
+    { id: 'b4-amber-nw', type: 'amber', x: 20, y: 245, width: 170, height: 16, cycleDuration: 3.8, activeRatio: 0.44, phaseOffset: 0.0 },
+    { id: 'b4-cyan-ne', type: 'cyan', x: 770, y: 245, width: 170, height: 16, cycleDuration: 3.8, activeRatio: 0.44, phaseOffset: 0.5 },
+    { id: 'b4-cyan-w', type: 'cyan', x: 362, y: 270, width: 18, height: 105, cycleDuration: 3.5, activeRatio: 0.46, phaseOffset: 0.2 },
+    { id: 'b4-amber-e', type: 'amber', x: 580, y: 270, width: 18, height: 105, cycleDuration: 3.5, activeRatio: 0.46, phaseOffset: 0.7 },
+    { id: 'b4-red-top', type: 'red', x: 340, y: 145, width: 18, height: 95, cycleDuration: 4.1, activeRatio: 0.40, phaseOffset: 0.4 },
+    { id: 'b4-red-nexus', type: 'red', x: 395, y: 416, width: 170, height: 16, cycleDuration: 4.0, activeRatio: 0.42, phaseOffset: 0.15 }
+  ],
+  // Collapsing fungal pathways across upper branching shortcuts
+  collapsingPaths: [
+    { id: 'collapse-w-bridge', x: 235, y: 136, width: 68, height: 30, collapseDelay: 1.25, respawnTime: 3.2 },
+    { id: 'collapse-e-bridge', x: 655, y: 136, width: 68, height: 30, collapseDelay: 1.25, respawnTime: 3.2 }
+  ],
+  // Temporary blocked routes (cyclic fungal root overgrowths)
+  blockedRoutes: [
+    { id: 'block-mid-w', x: 35, y: 318, width: 145, height: 20, cycleDuration: 6.2, blockRatio: 0.44, phaseOffset: 0.1 },
+    { id: 'block-mid-e', x: 780, y: 318, width: 145, height: 20, cycleDuration: 6.2, blockRatio: 0.44, phaseOffset: 0.6 }
   ],
   // Branching subterranean root corridors & deep-cavern dividers
   laneWalls: [
@@ -179,8 +200,9 @@ window.HyphaeRush.LEVELS[4] = {
     }
   ],
   deadEnds: [
-    { id: 'deadend-deep-w', x: 252, y: 242, radius: 18, pulse: 0.3 },
-    { id: 'deadend-deep-e', x: 708, y: 242, radius: 18, pulse: 1.8 },
-    { id: 'deadend-deep-c', x: 480, y: 342, radius: 17, pulse: 3.0 }
+    // Moving spore obstacles patrolling across West, East, and Central Abyssal branches
+    { id: 'deadend-deep-w', x: 252, y: 242, radius: 17, pulse: 0.3, patrol: { axis: 'x', range: 44, speed: 1.9, phase: 0 } },
+    { id: 'deadend-deep-e', x: 708, y: 242, radius: 17, pulse: 1.8, patrol: { axis: 'x', range: 44, speed: 1.9, phase: 3.14 } },
+    { id: 'deadend-deep-c', x: 480, y: 342, radius: 16, pulse: 3.0, patrol: { axis: 'orbit', range: 48, rangeY: 18, speed: 1.65, phase: 0.8 } }
   ]
 };

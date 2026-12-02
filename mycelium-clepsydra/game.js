@@ -34,6 +34,7 @@
       this.gates = new ns.GateAndHazardSystem(this.config, this.environment, this.sound);
       this.spores = new ns.SporeHazardSystem(this.config);
       this.gates.spores = this.spores;
+      this.pathways = new ns.PathwayHazardSystem(this.config);
       this.barriers = new ns.BarrierSystem(this.config);
       this.scoring = new ns.ScoringSystem();
       this.tutorial = new ns.TutorialGuide();
@@ -89,6 +90,7 @@
       this.gates.loadLevel(this.levelDef);
       this.spores.loadLevel(this.levelDef);
       this.gates.spores = this.spores;
+      this.pathways.loadLevel(this.levelDef);
       this.barriers.loadLevel(this.levelDef);
       this.water.reset(this.levelDef);
       this.scoring.reset(this.levelDef);
@@ -589,7 +591,8 @@
           vessels: this.environment.vessels,
           tolerance: tol,
           mistakes: this.gates.mistakes,
-          timePenaltyTotal: this.gates.timePenaltyTotal
+          timePenaltyTotal: this.gates.timePenaltyTotal,
+          extraScorePenalty: this.gates.scorePenaltyTotal
         });
 
         if (this.ui.winTitle) {
@@ -807,6 +810,7 @@
         });
         this.barriers.update(dt);
         this.spores.update(dt, this.player);
+        this.pathways.update(dt, this.player);
         this.water.update(dt, this.player, this.input, this.barriers);
 
         // Save safe recovery position periodically when clear of hazards
@@ -822,6 +826,11 @@
         let outcome = this.gates.update(dt, this.player);
         if (!outcome) {
           outcome = this.barriers.resolveCollisions(this.player, this.gates);
+        }
+        if (!outcome) {
+          outcome = this.pathways.resolveCollisions(this.player, this.gates);
+        }
+        if (!outcome) {
           const margin = this.player.radius + 18;
           this.player.x = Math.max(margin, Math.min(this.config.CANVAS_WIDTH - margin, this.player.x));
           this.player.y = Math.max(margin, Math.min(this.config.CANVAS_HEIGHT - margin, this.player.y));
@@ -865,6 +874,7 @@
         water: this.water,
         gates: this.gates,
         spores: this.spores,
+        pathways: this.pathways,
         barriers: this.barriers,
         input: this.input,
         tutorialPrompt,

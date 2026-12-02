@@ -28,8 +28,10 @@
       this._drawAnimatedPolyps(ctx, env);
       this._drawBackgroundSilhouettes(ctx, env);
       this._drawDeadEndZones(ctx, env, state.spores);
+      this._drawCollapsingPaths(ctx, env, state.pathways);
       this._drawFungalRoots(ctx, env);
       this._drawLaneWalls(ctx, env);
+      this._drawBlockedRoutes(ctx, env, state.pathways);
       this._drawHyphaeNetwork(ctx, env, state.water);
       this._drawBarriers(ctx, env, state.barriers);
       this._drawDualGateSyncLink(ctx, env, state.gates);
@@ -574,6 +576,108 @@
         ctx.fillRect(barX, barY, barW, 5);
         ctx.fillStyle = gate.stability > 0.35 ? '#4ade80' : '#fbbf24';
         ctx.fillRect(barX, barY, barW * gate.stability, 5);
+      }
+      ctx.restore();
+    }
+
+    _drawCollapsingPaths(ctx, env, pathwaySystem) {
+      const paths = pathwaySystem?.collapsingPaths;
+      if (!paths || paths.length === 0) return;
+
+      ctx.save();
+      for (const p of paths) {
+        const px = p.x + (p.shakeOffset || 0);
+        this._roundRectPath(ctx, px, p.y, p.width, p.height, 8);
+
+        if (p.state === 'intact') {
+          ctx.fillStyle = 'rgba(20, 62, 58, 0.72)';
+          ctx.strokeStyle = 'rgba(59, 244, 213, 0.6)';
+          ctx.shadowColor = '#3bf4d5';
+          ctx.shadowBlur = 10;
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = 'rgba(167, 255, 240, 0.35)';
+          ctx.lineWidth = 1.4;
+          for (let rx = px + 14; rx < px + p.width - 8; rx += 16) {
+            ctx.beginPath();
+            ctx.moveTo(rx, p.y + 4);
+            ctx.lineTo(rx, p.y + p.height - 4);
+            ctx.stroke();
+          }
+        } else if (p.state === 'cracking') {
+          ctx.fillStyle = 'rgba(120, 53, 15, 0.8)';
+          ctx.strokeStyle = '#fbbf24';
+          ctx.shadowColor = '#f59e0b';
+          ctx.shadowBlur = 14;
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.font = '700 9px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fde68a';
+          ctx.fillText(`CRUMBLING ${p.timer.toFixed(1)}s`, px + p.width * 0.5, p.y - 5);
+        } else {
+          ctx.fillStyle = 'rgba(69, 10, 26, 0.65)';
+          ctx.strokeStyle = p.hitFlash > 0 ? '#ffffff' : 'rgba(244, 63, 94, 0.72)';
+          ctx.setLineDash([5, 4]);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.font = '700 9px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fda4af';
+          ctx.fillText(`COLLAPSED ${p.timer.toFixed(1)}s`, px + p.width * 0.5, p.y - 5);
+        }
+      }
+      ctx.restore();
+    }
+
+    _drawBlockedRoutes(ctx, env, pathwaySystem) {
+      const routes = pathwaySystem?.blockedRoutes;
+      if (!routes || routes.length === 0) return;
+
+      ctx.save();
+      for (const r of routes) {
+        if (r.state === 'open' && r.growth < 0.08) {
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.25)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 6]);
+          this._roundRectPath(ctx, r.x, r.y, r.width, r.height, 8);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          continue;
+        }
+
+        const span = r.width * Math.max(0.2, r.growth);
+        const startX = r.x + (r.width - span) * 0.5;
+        this._roundRectPath(ctx, startX, r.y, span, r.height, 8);
+
+        if (r.state === 'warning') {
+          const pulse = 0.5 + 0.5 * Math.sin(env.elapsed * 18);
+          ctx.fillStyle = `rgba(217, 119, 6, ${(0.25 + 0.3 * pulse).toFixed(2)})`;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 1.8;
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = r.hitFlash > 0 ? 'rgba(244, 63, 94, 0.7)' : 'rgba(88, 28, 135, 0.85)';
+          ctx.strokeStyle = '#e879f9';
+          ctx.shadowColor = '#c084fc';
+          ctx.shadowBlur = 12;
+          ctx.lineWidth = 2.2;
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.font = '700 9px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#f5d0fe';
+          ctx.fillText('ROUTE BLOCKED', r.x + r.width * 0.5, r.y - 5);
+        }
       }
       ctx.restore();
     }
