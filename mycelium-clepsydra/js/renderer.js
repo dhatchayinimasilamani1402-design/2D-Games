@@ -48,6 +48,7 @@
       }
 
       this._drawPlayer(ctx, state.player, state.gates.invulnTimer, state.completionAnim);
+      this._drawColorPhaseIndicator(ctx, env, state.gates);
       this._drawTutorialTarget(ctx, state.tutorialPrompt, env.elapsed);
       this._drawCompletionFX(ctx, state.completionAnim);
       this._drawPopups(ctx, state.gates.popups);
@@ -424,9 +425,13 @@
       const top = gate.y - gate.height * 0.5;
       const isOpen = gate.open;
       const isBreached = gate.breached;
+      const isRedLock = gate.phaseState === 'red' && !isOpen;
+      const isAmberWarn = gate.phaseState === 'amber' && !isOpen;
       const accent = isBreached
         ? '#3bf4d5'
-        : (isOpen ? this.config.COLORS.GATE_OPEN : this.config.COLORS.GATE_LOCKED);
+        : (isOpen
+          ? this.config.COLORS.GATE_OPEN
+          : (isRedLock ? '#f43f5e' : this.config.COLORS.GATE_LOCKED));
 
       ctx.save();
       const portalGrad = ctx.createRadialGradient(
@@ -437,15 +442,18 @@
         0,
         isBreached
           ? 'rgba(59, 244, 213, 0.65)'
-          : (isOpen ? 'rgba(74, 222, 128, 0.55)' : 'rgba(245, 158, 11, 0.14)')
+          : (isOpen
+            ? 'rgba(74, 222, 128, 0.55)'
+            : (isRedLock ? 'rgba(244, 63, 94, 0.22)' : 'rgba(245, 158, 11, 0.20)'))
       );
       portalGrad.addColorStop(1, 'rgba(8, 15, 25, 0.85)');
 
+      const warnPulse = isAmberWarn ? (0.6 + 0.4 * Math.sin(env.elapsed * 12)) : 1;
       ctx.fillStyle = portalGrad;
       ctx.strokeStyle = gate.lockedFlash > 0 ? this.config.COLORS.SPORE_HAZARD : accent;
       ctx.lineWidth = 3;
       ctx.shadowColor = gate.lockedFlash > 0 ? this.config.COLORS.SPORE_HAZARD : accent;
-      ctx.shadowBlur = isOpen ? 22 : 12 + gate.lockedFlash * 16;
+      ctx.shadowBlur = isOpen ? 22 : (12 + gate.lockedFlash * 16) * warnPulse;
 
       this._roundRectPath(ctx, left, top, gate.width, gate.height, 14);
       ctx.fill();
@@ -454,7 +462,9 @@
       const gap = gate.openProgress * (gate.width * 0.44);
       const halfSpan = gate.width * 0.44 - gap;
       if (halfSpan > 3) {
-        ctx.fillStyle = gate.lockedFlash > 0 ? 'rgba(244, 63, 94, 0.85)' : 'rgba(245, 158, 11, 0.72)';
+        ctx.fillStyle = (gate.lockedFlash > 0 || isRedLock)
+          ? 'rgba(244, 63, 94, 0.82)'
+          : `rgba(245, 158, 11, ${(0.72 * warnPulse).toFixed(2)})`;
         ctx.fillRect(left + 6, top + 10, halfSpan, gate.height - 20);
         ctx.fillRect(left + gate.width - 6 - halfSpan, top + 10, halfSpan, gate.height - 20);
       }
@@ -469,6 +479,12 @@
       } else if (isOpen) {
         ctx.fillStyle = '#dcfce7';
         ctx.fillText(`${title} · OPEN`, gate.x, top - 8);
+      } else if (isRedLock) {
+        ctx.fillStyle = '#fda4af';
+        ctx.fillText(`${title} · RED LOCKED`, gate.x, top - 8);
+      } else if (isAmberWarn) {
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(`${title} · AMBER WARN`, gate.x, top - 8);
       } else {
         ctx.fillStyle = '#fde68a';
         ctx.fillText(`${title} · LOCKED`, gate.x, top - 8);
@@ -924,6 +940,64 @@
       ctx.arc(-2, 0, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
+      ctx.restore();
+    }
+
+    _drawColorPhaseIndicator(ctx, env, gates) {
+      const cp = gates.colorPhase;
+      if (!cp || !cp.enabled) return;
+
+      const cx = this.width * 0.5;
+      const cy = 62;
+      const phases = [
+        { id: 'red', color: '#f43f5e', label: 'RED' },
+        { id: 'amber', color: '#f59e0b', label: 'AMBER' },
+        { id: 'cyan', color: '#3bf4d5', label: 'CYAN' }
+      ];
+
+      ctx.save();
+      this._roundRectPath(ctx, cx - 96, cy - 17, 192, 34, 17);
+      ctx.fillStyle = 'rgba(8, 12, 22, 0.84)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+      ctx.lineWidth = 1.5;
+      ctx.fill();
+      ctx.stroke();
+
+      for (let i = 0; i < phases.length; i++) {
+        const p = phases[i];
+        const px = cx - 54 + i * 54;
+        const isActive = cp.current === p.id;
+        const pulse = isActive ? (1 + 0.12 * Math.sin(env.elapsed * 8)) : 1;
+
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = isActive ? 1 : 0.25;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = isActive ? 14 : 0;
+        ctx.beginPath();
+        ctx.arc(px, cy, (isActive ? 8 : 6) * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isActive && cp.duration > 0) {
+          const frac = Math.max(0, cp.timer / cp.duration);
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(px, cy, 11.5, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * frac);
+          ctx.stroke();
+        }
+      }
+
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+      ctx.font = '700 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      const activeMeta = phases.find((p) => p.id === cp.current) || phases[0];
+      ctx.fillStyle = activeMeta.color;
+      const statusText = cp.current === 'red'
+        ? 'LOCKED'
+        : (cp.current === 'amber' ? 'WARNING' : 'ACCESSIBLE');
+      ctx.fillText(`${activeMeta.label} PHASE · ${statusText} (${cp.timer.toFixed(1)}s)`, cx, cy + 28);
       ctx.restore();
     }
 

@@ -105,6 +105,33 @@ body {
   font-size: 0.78rem;
 }
 
+.hud-pill.hidden {
+  display: none;
+}
+
+.phase-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--glow-red);
+  box-shadow: 0 0 8px currentColor;
+}
+
+.phase-dot.red {
+  color: #f43f5e;
+  background: #f43f5e;
+}
+
+.phase-dot.amber {
+  color: #f59e0b;
+  background: #f59e0b;
+}
+
+.phase-dot.cyan {
+  color: #3bf4d5;
+  background: #3bf4d5;
+}
+
 .hud-label {
   color: var(--text-muted);
   font-weight: 700;

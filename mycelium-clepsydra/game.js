@@ -29,8 +29,9 @@
       const startPos = this.levelDef?.playerStart || { x: this.config.CANVAS_WIDTH * 0.5, y: 200 };
       this.player = new ns.Player(startPos.x, startPos.y, this.config);
       this.environment = new ns.Environment(this.config);
+      this.sound = new ns.SoundManager();
       this.water = new ns.WaterSystem(this.config, this.environment);
-      this.gates = new ns.GateAndHazardSystem(this.config, this.environment);
+      this.gates = new ns.GateAndHazardSystem(this.config, this.environment, this.sound);
       this.barriers = new ns.BarrierSystem(this.config);
       this.scoring = new ns.ScoringSystem();
       this.tutorial = new ns.TutorialGuide();
@@ -162,6 +163,8 @@
           if (this.state === this.config.STATES.PLAYING) {
             this.water.selectSiphon(idx);
             this.water.adjustFlow(-this.config.WATER.FLOW_STEP, idx);
+            this.sound.unlock();
+            this.sound.playSiphonClick();
             this.tutorial.notifyPlayerAction();
             this._updateHUD();
           }
@@ -176,6 +179,8 @@
           if (this.state === this.config.STATES.PLAYING) {
             this.water.selectSiphon(idx);
             this.water.adjustFlow(this.config.WATER.FLOW_STEP, idx);
+            this.sound.unlock();
+            this.sound.playSiphonClick();
             this.tutorial.notifyPlayerAction();
             this._updateHUD();
           }
@@ -189,6 +194,8 @@
           if (this.state === this.config.STATES.PLAYING) {
             this.water.selectSiphon(idx);
             this.water.toggleSiphon(idx);
+            this.sound.unlock();
+            this.sound.playSiphonClick();
             this.tutorial.notifyPlayerAction();
             this._updateHUD();
           }
@@ -252,7 +259,20 @@
     }
 
     _bindUI() {
-      this.ui.btnStart.addEventListener('click', () => this.startGame());
+      this.ui.btnStart.addEventListener('click', () => {
+        this.sound.unlock();
+        this.startGame();
+      });
+      if (this.ui.btnSound) {
+        this.ui.btnSound.addEventListener('click', () => {
+          const muted = this.sound.toggleMute();
+          this.ui.btnSound.textContent = muted ? 'Sound: OFF' : 'Sound: ON';
+          if (!muted) {
+            this.sound.unlock();
+            this.sound.playSiphonClick();
+          }
+        });
+      }
       this.ui.btnPause.addEventListener('click', () => this.togglePause());
       this.ui.btnResume.addEventListener('click', () => this.resumeGame());
       this.ui.btnRestart.addEventListener('click', () => this.restartGame());
@@ -339,10 +359,12 @@
         }
       });
       this.input.on('pointerClick', ({ x, y }) => {
+        this.sound.unlock();
         if (this.state === this.config.STATES.PLAYING) {
           const consumed = this.water.handlePointerClick(x, y);
           if (consumed) {
             this.input.suppressSteer();
+            this.sound.playSiphonClick();
             this.tutorial.notifyPlayerAction();
             this._updateHUD();
           }
@@ -407,6 +429,7 @@
 
     _startCompletionAnimation(outcome) {
       this.state = this.config.STATES.COMPLETING;
+      this.sound.playWin();
       const gate = outcome.lastGate || this.gates.gate;
       const colors = ['#4ade80', '#3bf4d5', '#ffbe4d', '#a7fff0'];
       const sparks = [];
@@ -523,6 +546,7 @@
         }
         this._syncMenuPicker();
       } else {
+        this.sound.playLose();
         const statsText = `Time: ${this.runTime.toFixed(1)}s · Score: ${this.scoring.liveScore} · Mistakes: ${this.gates.mistakes}`;
         this.ui.loseReason.textContent = outcome.reason;
         this.ui.loseStats.textContent = statsText;
@@ -603,10 +627,30 @@
         }
       } else {
         const gateOpen = this.gates.gate.open;
-        this.ui.hudGate.textContent = gateOpen ? 'OPEN' : 'LOCKED';
-        this.ui.hudGate.classList.toggle('matched', gateOpen);
-        this.ui.hudGate.classList.toggle('warn', !gateOpen);
-        this.ui.hudGate.classList.remove('danger');
+        const pState = this.gates.gate.phaseState;
+        if (this.gates.colorPhase.enabled && !gateOpen) {
+          this.ui.hudGate.textContent = pState === 'red' ? 'RED LOCK' : (pState === 'amber' ? 'WARN' : 'LOCKED');
+          this.ui.hudGate.classList.toggle('danger', pState === 'red');
+          this.ui.hudGate.classList.toggle('warn', pState !== 'red');
+          this.ui.hudGate.classList.remove('matched');
+        } else {
+          this.ui.hudGate.textContent = gateOpen ? 'OPEN' : 'LOCKED';
+          this.ui.hudGate.classList.toggle('matched', gateOpen);
+          this.ui.hudGate.classList.toggle('warn', !gateOpen);
+          this.ui.hudGate.classList.remove('danger');
+        }
+      }
+
+      if (this.ui.hudColorPhasePill) {
+        const cp = this.gates.colorPhase;
+        this.ui.hudColorPhasePill.classList.toggle('hidden', !cp.enabled);
+        if (cp.enabled) {
+          this.ui.hudColorDot.className = `phase-dot ${cp.current}`;
+          this.ui.hudColorPhase.textContent = `${cp.current.toUpperCase()} · ${cp.timer.toFixed(1)}s`;
+          this.ui.hudColorPhase.classList.toggle('danger', cp.current === 'red');
+          this.ui.hudColorPhase.classList.toggle('warn', cp.current === 'amber');
+          this.ui.hudColorPhase.classList.toggle('matched', cp.current === 'cyan');
+        }
       }
 
       const showTut = this.state === this.config.STATES.PLAYING;
@@ -742,6 +786,9 @@
       hudScore: document.getElementById('hud-score'),
       hudVitality: document.getElementById('hud-vitality'),
       hudGate: document.getElementById('hud-gate'),
+      hudColorPhasePill: document.getElementById('hud-color-phase-pill'),
+      hudColorDot: document.getElementById('hud-color-dot'),
+      hudColorPhase: document.getElementById('hud-color-phase'),
       hudVessels: document.getElementById('hud-vessels'),
       hudSiphons: document.getElementById('hud-siphons'),
       hudTutorial: document.getElementById('hud-tutorial'),
@@ -769,6 +816,7 @@
       btnSelectL2: document.getElementById('btn-select-l2'),
       btnSelectL3: document.getElementById('btn-select-l3'),
       btnStart: document.getElementById('btn-start'),
+      btnSound: document.getElementById('btn-sound'),
       btnPause: document.getElementById('btn-pause'),
       btnResume: document.getElementById('btn-resume'),
       btnRestart: document.getElementById('btn-restart'),

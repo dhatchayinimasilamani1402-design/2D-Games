@@ -35,6 +35,10 @@
               <span class="hud-label">GATE</span>
               <span id="hud-gate" class="hud-value">LOCKED</span>
             </div>
+            <div id="hud-color-phase-pill" class="hud-pill hidden">
+              <span id="hud-color-dot" class="phase-dot"></span>
+              <span id="hud-color-phase" class="hud-value">RED · 3.5s</span>
+            </div>
           </div>
 
           <div id="hud-vessels" class="hud-group"></div>
@@ -53,6 +57,7 @@
         <div class="hud-bottom">
           <div id="hud-siphons" class="hud-group"></div>
           <div class="hud-actions">
+            <button id="btn-sound" class="hud-btn" type="button" title="Toggle Sound (M)">Sound: ON</button>
             <button id="btn-tips" class="hud-btn" type="button" title="Show/Hide Tutorial Tips">Tips</button>
             <button id="btn-pause" class="hud-btn" type="button" title="Pause (Esc / P)">Pause</button>
             <button id="btn-restart" class="hud-btn" type="button" title="Restart (R)">Restart</button>
@@ -144,6 +149,7 @@
 
   <!-- Modular Engine, Level Data & Main Game Script -->
   <script defer src="js/config.js"></script>
+  <script defer src="js/audio.js"></script>
   <script defer src="js/input.js"></script>
   <script defer src="js/player.js"></script>
   <script defer src="js/environment.js"></script>

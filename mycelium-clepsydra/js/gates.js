@@ -10,9 +10,10 @@
      * @param {object} config
      * @param {Environment} environment
      */
-    constructor(config, environment) {
+    constructor(config, environment, sound = null) {
       this.config = config;
       this.env = environment;
+      this.sound = sound;
       this.levelDef = null;
       this.reset();
     }
@@ -57,6 +58,18 @@
       this.syncTimer = 0;
       this.syncActive = false;
 
+      const cpDef = this.levelDef?.colorPhases;
+      this.colorPhase = cpDef && cpDef.enabled
+        ? {
+            enabled: true,
+            order: cpDef.order || ['red', 'amber', 'cyan'],
+            durations: cpDef.durations || { red: 3.5, amber: 2.2, cyan: 5.0 },
+            current: cpDef.startPhase || 'red',
+            timer: (cpDef.durations && cpDef.durations[cpDef.startPhase || 'red']) || 3.5,
+            duration: (cpDef.durations && cpDef.durations[cpDef.startPhase || 'red']) || 3.5
+          }
+        : { enabled: false, current: 'cyan', timer: 0, duration: 1 };
+
       const deadEndDef = this.levelDef?.deadEnds || [
         { id: 'deadend-west', x: 105, y: 320, radius: 26, pulse: 0.0 },
         { id: 'deadend-east', x: 855, y: 320, radius: 26, pulse: 1.7 },
@@ -88,10 +101,13 @@
       this.feedback = { text, tone, timer: 2.8 };
       if (tone === 'danger') {
         this.screenFlash = { color: 'rgba(244, 63, 94, 0.36)', alpha: 1 };
+        if (this.sound) this.sound.playError();
       } else if (tone === 'warn') {
         this.screenFlash = { color: 'rgba(245, 158, 11, 0.28)', alpha: 1 };
+        if (this.sound) this.sound.playError();
       } else if (tone === 'success') {
         this.screenFlash = { color: 'rgba(74, 222, 128, 0.22)', alpha: 1 };
+        if (this.sound) this.sound.playGateOpen();
       }
       if (popupPos && popupLabel) {
         this.popups.push({
@@ -201,17 +217,46 @@
         if (p.life <= 0) this.popups.splice(i, 1);
       }
 
+      // 0. Automatic Color Phase Cycling (Red -> Amber -> Cyan)
+      if (this.colorPhase.enabled) {
+        this.colorPhase.timer -= dt;
+        if (this.colorPhase.timer <= 0) {
+          const order = this.colorPhase.order;
+          const nextIdx = (order.indexOf(this.colorPhase.current) + 1) % order.length;
+          const nextPhase = order[nextIdx];
+          this.colorPhase.current = nextPhase;
+          this.colorPhase.duration = this.colorPhase.durations[nextPhase] || 3.0;
+          this.colorPhase.timer = this.colorPhase.duration;
+
+          if (this.sound) this.sound.playPhaseChange(nextPhase);
+          if (nextPhase === 'red') {
+            this.screenFlash = { color: 'rgba(244, 63, 94, 0.24)', alpha: 0.9 };
+            this.pushFeedback('RED PHASE: Gate locked! Wait for Cyan phase.', 'info', { x: this.gate.x, y: this.gate.y - 24 }, 'RED PHASE');
+          } else if (nextPhase === 'amber') {
+            this.screenFlash = { color: 'rgba(245, 158, 11, 0.24)', alpha: 0.9 };
+            this.pushFeedback('AMBER PHASE: Gate warning — Cyan phase approaching!', 'info', { x: this.gate.x, y: this.gate.y - 24 }, 'AMBER WARNING');
+          } else {
+            this.screenFlash = { color: 'rgba(59, 244, 213, 0.26)', alpha: 0.9 };
+            this.pushFeedback('CYAN PHASE: Gate accessible when vessels match!', 'info', { x: this.gate.x, y: this.gate.y - 24 }, 'CYAN PHASE!');
+          }
+        }
+      }
+
       // 1. Update each independent gate's open condition & stability margin
       const tol = this.tolerance;
+      const phaseAllowsGate = !this.colorPhase.enabled || this.colorPhase.current === 'cyan';
+
       for (const gate of this.gatesList) {
         if (gate.lockedFlash > 0) {
           gate.lockedFlash = Math.max(0, gate.lockedFlash - dt * 2.5);
         }
 
         const matchedAll = gate.vesselIndices.every((idx) => this.env.vessels[idx]?.matched);
-        gate.open = gate.breached || matchedAll;
+        gate.vesselsMatched = matchedAll;
+        gate.phaseState = this.colorPhase.enabled ? this.colorPhase.current : 'cyan';
+        gate.open = gate.breached || (matchedAll && phaseAllowsGate);
 
-        const targetProgress = gate.open ? 1 : 0;
+        const targetProgress = gate.open ? 1 : (gate.phaseState === 'amber' && matchedAll ? 0.24 : 0);
         gate.openProgress += (targetProgress - gate.openProgress) * Math.min(1, dt * 8);
 
         let minStability = 1;
@@ -223,24 +268,28 @@
         }
         gate.stability = gate.open ? minStability : 0;
 
-        if (matchedAll && !gate.wasOpen && !gate.breached) {
+        if (gate.open && !gate.wasOpen && !gate.breached) {
           this.pushFeedback(
             this.gatesList.length > 1
               ? `${gate.label} is OPEN! Enter it to lock in resonance.`
-              : 'Vessels balanced! The Mycelial Gate is OPEN — enter before water levels drift!',
+              : (this.colorPhase.enabled
+                ? 'Cyan Phase + Balanced Vessels! Gate is OPEN — enter now!'
+                : 'Vessels balanced! The Mycelial Gate is OPEN — enter before water levels drift!'),
             'success',
             { x: gate.x, y: gate.y - 20 },
             'GATE OPEN!'
           );
-        } else if (!matchedAll && gate.wasOpen && !gate.breached) {
+        } else if (!gate.open && gate.wasOpen && !gate.breached) {
           this.pushFeedback(
-            `${gate.label} sealed — water balance drifted out of target!`,
+            this.colorPhase.enabled && !phaseAllowsGate
+              ? `Gate locked by ${this.colorPhase.current.toUpperCase()} Phase!`
+              : `${gate.label} sealed — water balance drifted out of target!`,
             'warn',
             { x: gate.x, y: gate.y - 20 },
             'GATE SEALED'
           );
         }
-        gate.wasOpen = matchedAll;
+        gate.wasOpen = gate.open;
       }
 
       // 2. Dual-gate Sync Timing countdown once at least one gate (not all) is breached
@@ -376,11 +425,14 @@
               }
             } else if (gate.lockedFlash <= 0.1) {
               this.mistakes += 1;
+              const msg = this.colorPhase.enabled && !phaseAllowsGate
+                ? `Gate sealed by ${this.colorPhase.current.toUpperCase()} Phase! Wait for CYAN Phase.`
+                : 'Gate is sealed! Match both Vessel A and Vessel B target water levels first.';
               this.pushFeedback(
-                'Gate is sealed! Match both Vessel A and Vessel B target water levels first.',
+                msg,
                 'warn',
                 { x: gate.x, y: gy },
-                'GATE LOCKED!'
+                this.colorPhase.enabled && !phaseAllowsGate ? `${this.colorPhase.current.toUpperCase()} LOCK!` : 'GATE LOCKED!'
               );
             }
             gate.lockedFlash = 1;

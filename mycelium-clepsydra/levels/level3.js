@@ -16,6 +16,16 @@ window.HyphaeRush.LEVELS[3] = {
   surgeThreshold: 30,
   surgeMaxBoost: 0.25,
   playerStart: { x: 480, y: 120 },
+  colorPhases: {
+    enabled: true,
+    startPhase: 'red',
+    order: ['red', 'amber', 'cyan'],
+    durations: {
+      red: 3.5,
+      amber: 2.2,
+      cyan: 5.0
+    }
+  },
   laneWalls: [
     // Upper passage frame funneling into color-coded barrier chambers
     { id: 'storm-wall-w', x: 265, y: 36, width: 26, height: 175, style: 'pillar' },
