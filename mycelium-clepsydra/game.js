@@ -47,6 +47,7 @@
       this.safeRecordTimer = 0;
       this.vesselHudNodes = [];
       this.siphonHudNodes = [];
+      this._hudCache = {};
       this.completionAnim = this._createEmptyCompletionAnim();
 
       this._loop = this._loop.bind(this);
@@ -102,6 +103,7 @@
       this.recoveriesLeft = 1;
       this.safePos = { x: this.player.startX, y: this.player.startY };
       this.safeRecordTimer = 0;
+      this._hudCache = {};
       this.timeRemaining = this.levelDef ? this.levelDef.timeLimit : 90;
       this.completionAnim = this._createEmptyCompletionAnim();
       this._rebuildVesselHUD();
@@ -665,12 +667,18 @@
       }
     }
 
+    _setCachedText(key, el, value) {
+      if (!el || this._hudCache[key] === value) return;
+      this._hudCache[key] = value;
+      el.textContent = value;
+    }
+
     _updateHUD() {
       const vessels = this.environment.vessels;
       for (let i = 0; i < vessels.length; i++) {
         const node = this.vesselHudNodes[i];
         if (node) {
-          this._syncVesselHUD(vessels[i], node);
+          this._syncVesselHUD(i, vessels[i], node);
         }
       }
 
@@ -679,87 +687,128 @@
         const node = this.siphonHudNodes[i];
         if (!node) continue;
         const s = siphons[i];
-        node.pill.classList.toggle('selected', this.water.selectedIndex === i);
-        node.flowEl.textContent = `${Math.round(s.flowRate * 100)}%`;
-        node.btnToggle.textContent = s.active ? 'ON' : 'OFF';
+        const isSel = this.water.selectedIndex === i;
+        if (this._hudCache[`sSel${i}`] !== isSel) {
+          this._hudCache[`sSel${i}`] = isSel;
+          node.pill.classList.toggle('selected', isSel);
+        }
+        this._setCachedText(`sFlow${i}`, node.flowEl, `${Math.round(s.flowRate * 100)}%`);
+        this._setCachedText(`sAct${i}`, node.btnToggle, s.active ? 'ON' : 'OFF');
       }
 
       const secs = Math.ceil(Math.max(0, this.timeRemaining));
-      this.ui.hudTimer.textContent = `${secs}s`;
-      this.ui.hudTimer.classList.toggle('warn', secs <= 20 && secs > 10);
-      this.ui.hudTimer.classList.toggle('danger', secs <= 10);
-
-      if (this.ui.hudScore) {
-        this.ui.hudScore.textContent = `${this.scoring.liveScore}`;
+      const timerKey = `${secs}`;
+      if (this._hudCache.timer !== timerKey) {
+        this._hudCache.timer = timerKey;
+        this.ui.hudTimer.textContent = `${secs}s`;
+        this.ui.hudTimer.classList.toggle('warn', secs <= 20 && secs > 10);
+        this.ui.hudTimer.classList.toggle('danger', secs <= 10);
       }
 
-      this.ui.hudVitality.textContent = `${this.gates.vitality} / ${this.config.PLAYER.MAX_VITALITY}`;
-      this.ui.hudVitality.classList.toggle('danger', this.gates.vitality === 1);
+      if (this.ui.hudScore) {
+        this._setCachedText('score', this.ui.hudScore, `${this.scoring.liveScore}`);
+      }
+
+      const vitText = `${this.gates.vitality} / ${this.config.PLAYER.MAX_VITALITY}`;
+      if (this._hudCache.vit !== vitText) {
+        this._hudCache.vit = vitText;
+        this.ui.hudVitality.textContent = vitText;
+        this.ui.hudVitality.classList.toggle('danger', this.gates.vitality === 1);
+      }
 
       if (this.gates.gatesList.length > 1) {
         if (this.gates.syncActive) {
-          this.ui.hudGate.textContent = `SYNC ${this.gates.syncTimer.toFixed(1)}s`;
-          this.ui.hudGate.classList.toggle('matched', this.gates.syncTimer > 4);
-          this.ui.hudGate.classList.toggle('danger', this.gates.syncTimer <= 4);
-          this.ui.hudGate.classList.remove('warn');
+          const syncStr = `SYNC ${this.gates.syncTimer.toFixed(1)}s`;
+          if (this._hudCache.gate !== syncStr) {
+            this._hudCache.gate = syncStr;
+            this.ui.hudGate.textContent = syncStr;
+            this.ui.hudGate.classList.toggle('matched', this.gates.syncTimer > 4);
+            this.ui.hudGate.classList.toggle('danger', this.gates.syncTimer <= 4);
+            this.ui.hudGate.classList.remove('warn');
+          }
         } else {
           const summary = this.gates.gatesList
             .map((g) => `${g.shortLabel}:${g.breached ? 'SYNC' : (g.open ? 'OPEN' : 'LOCK')}`)
             .join(' ');
-          const anyOpen = this.gates.gatesList.some((g) => g.open);
-          this.ui.hudGate.textContent = summary;
-          this.ui.hudGate.classList.toggle('matched', anyOpen);
-          this.ui.hudGate.classList.toggle('warn', !anyOpen);
-          this.ui.hudGate.classList.remove('danger');
+          if (this._hudCache.gate !== summary) {
+            this._hudCache.gate = summary;
+            const anyOpen = this.gates.gatesList.some((g) => g.open);
+            this.ui.hudGate.textContent = summary;
+            this.ui.hudGate.classList.toggle('matched', anyOpen);
+            this.ui.hudGate.classList.toggle('warn', !anyOpen);
+            this.ui.hudGate.classList.remove('danger');
+          }
         }
       } else {
         const gateOpen = this.gates.gate.open;
         const pState = this.gates.gate.phaseState;
-        if (this.gates.colorPhase.enabled && !gateOpen) {
-          this.ui.hudGate.textContent = pState === 'red' ? 'RED LOCK' : (pState === 'amber' ? 'WARN' : 'LOCKED');
-          this.ui.hudGate.classList.toggle('danger', pState === 'red');
-          this.ui.hudGate.classList.toggle('warn', pState !== 'red');
-          this.ui.hudGate.classList.remove('matched');
-        } else {
-          this.ui.hudGate.textContent = gateOpen ? 'OPEN' : 'LOCKED';
-          this.ui.hudGate.classList.toggle('matched', gateOpen);
-          this.ui.hudGate.classList.toggle('warn', !gateOpen);
-          this.ui.hudGate.classList.remove('danger');
+        const gateStr = this.gates.colorPhase.enabled && !gateOpen
+          ? (pState === 'red' ? 'RED LOCK' : (pState === 'amber' ? 'WARN' : 'LOCKED'))
+          : (gateOpen ? 'OPEN' : 'LOCKED');
+        if (this._hudCache.gate !== gateStr) {
+          this._hudCache.gate = gateStr;
+          this.ui.hudGate.textContent = gateStr;
+          if (this.gates.colorPhase.enabled && !gateOpen) {
+            this.ui.hudGate.classList.toggle('danger', pState === 'red');
+            this.ui.hudGate.classList.toggle('warn', pState !== 'red');
+            this.ui.hudGate.classList.remove('matched');
+          } else {
+            this.ui.hudGate.classList.toggle('matched', gateOpen);
+            this.ui.hudGate.classList.toggle('warn', !gateOpen);
+            this.ui.hudGate.classList.remove('danger');
+          }
         }
       }
 
       if (this.ui.hudColorPhasePill) {
         const cp = this.gates.colorPhase;
-        this.ui.hudColorPhasePill.classList.toggle('hidden', !cp.enabled);
-        if (cp.enabled) {
-          this.ui.hudColorDot.className = `phase-dot ${cp.current}`;
-          this.ui.hudColorPhase.textContent = `${cp.current.toUpperCase()} · ${cp.timer.toFixed(1)}s`;
-          this.ui.hudColorPhase.classList.toggle('danger', cp.current === 'red');
-          this.ui.hudColorPhase.classList.toggle('warn', cp.current === 'amber');
-          this.ui.hudColorPhase.classList.toggle('matched', cp.current === 'cyan');
+        const cpKey = cp.enabled ? `${cp.current}:${cp.timer.toFixed(1)}` : 'off';
+        if (this._hudCache.cp !== cpKey) {
+          this._hudCache.cp = cpKey;
+          this.ui.hudColorPhasePill.classList.toggle('hidden', !cp.enabled);
+          if (cp.enabled) {
+            this.ui.hudColorDot.className = `phase-dot ${cp.current}`;
+            this.ui.hudColorPhase.textContent = `${cp.current.toUpperCase()} · ${cp.timer.toFixed(1)}s`;
+            this.ui.hudColorPhase.classList.toggle('danger', cp.current === 'red');
+            this.ui.hudColorPhase.classList.toggle('warn', cp.current === 'amber');
+            this.ui.hudColorPhase.classList.toggle('matched', cp.current === 'cyan');
+          }
         }
       }
 
       const showTut = this.state === this.config.STATES.PLAYING;
       const prompt = showTut ? this.tutorial.getCurrentPrompt(this.environment, this.gates) : null;
-      this.ui.hudTutorial.classList.toggle('hidden', !prompt);
-      if (prompt) {
-        this.ui.tutorialStep.textContent = prompt.stepLabel;
-        this.ui.tutorialText.textContent = prompt.text;
+      const tutKey = prompt ? `${prompt.stepLabel}|${prompt.text}` : 'none';
+      if (this._hudCache.tut !== tutKey) {
+        this._hudCache.tut = tutKey;
+        this.ui.hudTutorial.classList.toggle('hidden', !prompt);
+        if (prompt) {
+          this.ui.tutorialStep.textContent = prompt.stepLabel;
+          this.ui.tutorialText.textContent = prompt.text;
+        }
       }
 
       const fb = this.gates.feedback;
       const showFb = fb.timer > 0;
-      this.ui.hudFeedback.classList.toggle('hidden', !showFb);
-      if (showFb) {
-        this.ui.hudFeedback.textContent = fb.text;
-        this.ui.hudFeedback.className = `feedback-banner ${fb.tone}`;
+      const fbKey = showFb ? `${fb.tone}|${fb.text}` : 'none';
+      if (this._hudCache.fb !== fbKey) {
+        this._hudCache.fb = fbKey;
+        this.ui.hudFeedback.classList.toggle('hidden', !showFb);
+        if (showFb) {
+          this.ui.hudFeedback.textContent = fb.text;
+          this.ui.hudFeedback.className = `feedback-banner ${fb.tone}`;
+        }
       }
     }
 
-    _syncVesselHUD(vessel, node) {
+    _syncVesselHUD(idx, vessel, node) {
       const curPct = Math.round(vessel.fill * 100);
       const tgtPct = Math.round(vessel.target * 100);
+      const trend = vessel.trend || 'steady';
+      const key = `${curPct}|${tgtPct}|${vessel.matched}|${trend}`;
+      if (this._hudCache[`v${idx}`] === key) return;
+      this._hudCache[`v${idx}`] = key;
+
       node.textEl.textContent = `${curPct}% / ${tgtPct}%`;
       node.textEl.classList.toggle('matched', vessel.matched);
       node.barEl.style.width = `${curPct}%`;
@@ -767,7 +816,6 @@
       node.tickEl.style.left = `${tgtPct}%`;
 
       if (node.trendEl) {
-        const trend = vessel.trend || 'steady';
         node.trendEl.textContent = trend === 'up' ? '▲' : (trend === 'down' ? '▼' : '●');
         node.trendEl.className = `hud-trend ${trend}`;
       }

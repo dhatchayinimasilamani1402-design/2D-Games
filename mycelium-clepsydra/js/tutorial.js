@@ -116,8 +116,18 @@
       }
       if (this.levelId === 4) {
         const gates = gatesOrGate.gatesList || [];
+        const cp = gatesOrGate.colorPhase;
         const nextGate = gates.find((g) => !g.breached) || gates[0];
         const breachedCount = gates.filter((g) => g.breached).length;
+
+        if (nextGate && nextGate.vesselsMatched && nextGate.prereqMet && cp && cp.enabled && cp.current !== 'cyan') {
+          return {
+            stepLabel: 'WAIT PHASE',
+            text: `Vessels ready for ${nextGate.label}! Hold steady during ${cp.current.toUpperCase()} — unlocks in CYAN (${cp.timer.toFixed(1)}s)!`,
+            target: null
+          };
+        }
+
         if (breachedCount === 2 && nextGate) {
           return {
             stepLabel: 'OBJ 3 / 3',

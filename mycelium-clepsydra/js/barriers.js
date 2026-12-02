@@ -39,32 +39,43 @@
     constructor(config) {
       this.config = config;
       this.barriers = [];
+      this.byId = {};
       this.elapsed = 0;
     }
 
     /** Load barrier definitions from a level config. */
     loadLevel(levelDef) {
       this.elapsed = 0;
+      this.byId = {};
       const defs = levelDef?.barriers || [];
-      this.barriers = defs.map((b, idx) => ({
-        id: b.id || `barrier-${idx}`,
-        type: b.type || 'cyan',
-        x: b.x,
-        y: b.y,
-        width: b.width,
-        height: b.height,
-        cycleDuration: b.cycleDuration || 5.0,
-        activeRatio: b.activeRatio !== undefined ? b.activeRatio : 0.52,
-        phaseOffset: b.phaseOffset || 0,
-        transitionWindow: b.transitionWindow || 0.14,
-        state: 'open', // 'active' | 'warning' | 'open'
-        intensity: 0,
-        solid: false,
-        cycleProgress: 0,
-        hitFlash: 0,
-        meta: BARRIER_META[b.type] || BARRIER_META.cyan
-      }));
+      this.barriers = defs.map((b, idx) => {
+        const entry = {
+          id: b.id || `barrier-${idx}`,
+          type: b.type || 'cyan',
+          x: b.x,
+          y: b.y,
+          width: b.width,
+          height: b.height,
+          cycleDuration: b.cycleDuration || 5.0,
+          activeRatio: b.activeRatio !== undefined ? b.activeRatio : 0.52,
+          phaseOffset: b.phaseOffset || 0,
+          transitionWindow: b.transitionWindow || 0.14,
+          state: 'open', // 'active' | 'warning' | 'open'
+          intensity: 0,
+          solid: false,
+          cycleProgress: 0,
+          hitFlash: 0,
+          meta: BARRIER_META[b.type] || BARRIER_META.cyan
+        };
+        this.byId[entry.id] = entry;
+        return entry;
+      });
       this._evaluateStates();
+    }
+
+    /** Fast O(1) barrier lookup by id. */
+    getById(id) {
+      return this.byId[id] || null;
     }
 
     /** Advance barrier cycle timers and compute smooth animated transition states. */

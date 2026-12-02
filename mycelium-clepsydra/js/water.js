@@ -184,13 +184,6 @@
 
     /** Propagate siphon rates onto hyphae links with barrier & diverter distribution logic. */
     _syncLinkFlows(barrierSystem) {
-      const barrierMap = {};
-      if (barrierSystem && barrierSystem.barriers) {
-        for (const b of barrierSystem.barriers) {
-          barrierMap[b.id] = b;
-        }
-      }
-
       for (const link of this.env.hyphaeLinks) {
         const siphon = this.env.siphons[link.siphonIndex];
         const baseFlow = siphon && siphon.active ? siphon.flowRate : 0;
@@ -201,13 +194,17 @@
         link.boosted = false;
         link.diverted = false;
 
-        if (link.barrierId && barrierMap[link.barrierId]) {
-          const b = barrierMap[link.barrierId];
-          if (b.solid) {
-            gateMult = 0.25;
-            link.throttled = true;
-          } else {
-            gateMult = 1.15;
+        if (link.barrierId && barrierSystem) {
+          const b = typeof barrierSystem.getById === 'function'
+            ? barrierSystem.getById(link.barrierId)
+            : null;
+          if (b) {
+            if (b.solid) {
+              gateMult = 0.25;
+              link.throttled = true;
+            } else {
+              gateMult = 1.15;
+            }
           }
         }
 

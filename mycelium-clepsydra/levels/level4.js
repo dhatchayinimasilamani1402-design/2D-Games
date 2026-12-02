@@ -34,7 +34,7 @@ window.HyphaeRush.LEVELS[4] = {
     { id: 'b4-cyan-ne', type: 'cyan', x: 770, y: 245, width: 170, height: 16, cycleDuration: 3.8, activeRatio: 0.44, phaseOffset: 0.5 },
     { id: 'b4-cyan-w', type: 'cyan', x: 362, y: 270, width: 18, height: 105, cycleDuration: 3.5, activeRatio: 0.46, phaseOffset: 0.2 },
     { id: 'b4-amber-e', type: 'amber', x: 580, y: 270, width: 18, height: 105, cycleDuration: 3.5, activeRatio: 0.46, phaseOffset: 0.7 },
-    { id: 'b4-red-top', type: 'red', x: 340, y: 145, width: 18, height: 95, cycleDuration: 4.1, activeRatio: 0.40, phaseOffset: 0.4 },
+    { id: 'b4-red-top', type: 'red', x: 380, y: 36, width: 18, height: 105, cycleDuration: 4.1, activeRatio: 0.40, phaseOffset: 0.4 },
     { id: 'b4-red-nexus', type: 'red', x: 395, y: 416, width: 170, height: 16, cycleDuration: 4.0, activeRatio: 0.42, phaseOffset: 0.15 }
   ],
   // Collapsing fungal pathways across upper branching shortcuts

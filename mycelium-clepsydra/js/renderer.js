@@ -151,17 +151,22 @@
 
     _drawAnimatedPolyps(ctx, env) {
       ctx.save();
+      ctx.shadowBlur = 0;
       for (const p of env.bgPolyps) {
         const pulse = 0.65 + 0.35 * Math.sin(env.elapsed * 2.2 + p.phase);
         const color = p.lane === 'right' && env.bgTheme === 'split_mycelium'
           ? this.config.COLORS.MUSHROOM_AMBER
           : this.config.COLORS.MUSHROOM_CYAN;
-        ctx.globalAlpha = 0.28 * pulse;
+        const radius = p.r * (0.9 + 0.2 * pulse);
         ctx.fillStyle = color;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 14;
+        ctx.globalAlpha = 0.1 * pulse;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * (0.9 + 0.2 * pulse), 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, radius * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 0.32 * pulse;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -872,11 +877,16 @@
 
     _drawDripsAndSplashes(ctx, env) {
       ctx.save();
+      ctx.shadowBlur = 0;
       ctx.fillStyle = this.config.COLORS.WATER_TOP;
-      ctx.shadowColor = this.config.COLORS.WATER_TOP;
-      ctx.shadowBlur = 10;
 
       for (const d of env.drips) {
+        ctx.globalAlpha = 0.28;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 0.95;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y - d.r * 2.1);
         ctx.quadraticCurveTo(d.x + d.r, d.y, d.x, d.y + d.r);
@@ -884,6 +894,7 @@
         ctx.fill();
       }
 
+      ctx.globalAlpha = 1;
       for (const sp of env.splashes) {
         ctx.strokeStyle = `rgba(107, 229, 255, ${sp.alpha.toFixed(2)})`;
         ctx.lineWidth = 1.6;
@@ -1087,12 +1098,16 @@
 
     _drawParticles(ctx, env) {
       ctx.save();
+      ctx.shadowBlur = 0;
       for (const p of env.particles) {
         const alpha = 0.22 + 0.42 * (0.5 + 0.5 * Math.sin(p.phase));
-        ctx.globalAlpha = alpha;
         ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 8;
+        ctx.globalAlpha = alpha * 0.26;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = alpha;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
