@@ -23,9 +23,10 @@
       });
       this.player = new ns.Player(
         this.config.CANVAS_WIDTH * 0.5,
-        this.config.CANVAS_HEIGHT * 0.5,
+        this.config.CANVAS_HEIGHT * 0.38,
         this.config
       );
+      this.environment = new ns.Environment(this.config);
       this.renderer = new ns.Renderer(this.canvas, this.config);
 
       this._loop = this._loop.bind(this);
@@ -69,6 +70,7 @@
 
     startGame() {
       this.player.reset();
+      this.environment.reset();
       this.state = this.config.STATES.PLAYING;
       this._syncUI();
     }
@@ -96,12 +98,14 @@
 
     restartGame() {
       this.player.reset();
+      this.environment.reset();
       this.state = this.config.STATES.PLAYING;
       this._syncUI();
     }
 
     returnToMenu() {
       this.player.reset();
+      this.environment.reset();
       this.state = this.config.STATES.MENU;
       this._syncUI();
     }
@@ -123,7 +127,9 @@
       this.lastTimestamp = timestamp;
       const dt = Math.min(Math.max(rawDt, 0), this.config.MAX_DT);
 
-      this.renderer.update(dt);
+      if (this.state !== this.config.STATES.PAUSED) {
+        this.environment.update(dt);
+      }
 
       if (this.state === this.config.STATES.PLAYING) {
         this.player.update(dt, this.input, {
@@ -135,6 +141,7 @@
 
       this.renderer.render({
         player: this.player,
+        environment: this.environment,
         input: this.input,
         state: this.state
       });

@@ -19,24 +19,27 @@ window.HyphaeRush.CONFIG = {
     FRICTION: 0.91,
     TRAIL_MAX: 26
   },
-  SIPHON: {
-    RADIUS: 24,
-    INTERACT_DISTANCE: 56
-  },
   COLORS: {
-    BG_TOP: '#060a12',
-    BG_MID: '#0d1624',
-    BG_BOTTOM: '#131d2b',
-    GRID_VEIN: 'rgba(59, 244, 213, 0.09)',
-    HYPHA_DORMANT: 'rgba(84, 134, 152, 0.45)',
-    HYPHA_ACTIVE: '#3bf4d5',
-    WATER_DROP: '#54d8ff',
+    BG_TOP: '#04070e',
+    BG_MID: '#091321',
+    BG_BOTTOM: '#111d2e',
+    SOIL_DARK: '#090f18',
+    SOIL_RIM: '#162738',
+    ROOT_DARK: 'rgba(28, 55, 74, 0.72)',
+    ROOT_VEIN: 'rgba(59, 244, 213, 0.16)',
+    HYPHA_GLOW: '#3bf4d5',
+    HYPHA_CORE: '#a7fff0',
+    WATER_TOP: '#6be5ff',
+    WATER_DEEP: '#1a88c7',
+    VESSEL_GLASS: 'rgba(170, 240, 255, 0.14)',
+    VESSEL_RIM: 'rgba(110, 231, 255, 0.55)',
+    TARGET_MARKER: '#ffbe4d',
     PLAYER_CORE: '#e9fff9',
     PLAYER_GLOW: '#3bf4d5',
     PLAYER_RING: '#ffbe4d',
     SPORE_MOTE: '#72f7b8',
     MUSHROOM_CYAN: '#3bf4d5',
     MUSHROOM_AMBER: '#ffbe4d',
-    MUSHROOM_VIOLET: '#9f7aea'
+    MUSHROOM_VIOLET: '#a78bfa'
   }
 };
