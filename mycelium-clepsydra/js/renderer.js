@@ -42,7 +42,9 @@
         this._drawPointerTarget(ctx, state.input.pointer.x, state.input.pointer.y);
       }
 
-      this._drawPlayer(ctx, state.player, state.gates.invulnTimer);
+      this._drawPlayer(ctx, state.player, state.gates.invulnTimer, state.completionAnim);
+      this._drawTutorialTarget(ctx, state.tutorialPrompt, env.elapsed);
+      this._drawCompletionFX(ctx, state.completionAnim);
       this._drawPopups(ctx, state.gates.popups);
       this._drawScreenFlash(ctx, state.gates.screenFlash);
     }
@@ -215,6 +217,17 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = isOpen ? '#dcfce7' : '#fde68a';
       ctx.fillText(isOpen ? 'GATE OPEN' : 'GATE LOCKED', gate.x, top - 8);
+
+      // Gate timing stability bar when open
+      if (isOpen) {
+        const barW = gate.width - 14;
+        const barX = left + 7;
+        const barY = top + gate.height + 7;
+        ctx.fillStyle = 'rgba(10, 22, 34, 0.85)';
+        ctx.fillRect(barX, barY, barW, 5);
+        ctx.fillStyle = gate.stability > 0.35 ? '#4ade80' : '#fbbf24';
+        ctx.fillRect(barX, barY, barW * gate.stability, 5);
+      }
       ctx.restore();
     }
 
@@ -603,7 +616,7 @@
       ctx.restore();
     }
 
-    _drawPlayer(ctx, player, invulnTimer) {
+    _drawPlayer(ctx, player, invulnTimer, completionAnim) {
       if (invulnTimer > 0 && Math.floor(invulnTimer * 12) % 2 === 0) {
         ctx.save();
         ctx.globalAlpha = 0.42;
@@ -620,8 +633,13 @@
         ctx.fill();
       }
 
+      const shrink = completionAnim && completionAnim.active
+        ? Math.max(0.15, 1 - completionAnim.progress * 0.85)
+        : 1;
+
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
+      ctx.scale(shrink, shrink);
 
       const pulse = 1 + Math.sin(player.pulsePhase) * 0.08;
       ctx.shadowColor = this.config.COLORS.PLAYER_GLOW;
@@ -649,6 +667,55 @@
       ctx.arc(-2, 0, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
+      ctx.restore();
+    }
+
+    _drawTutorialTarget(ctx, tutorialPrompt, elapsed) {
+      if (!tutorialPrompt || !tutorialPrompt.target) return;
+      const t = tutorialPrompt.target;
+      const pulse = 1 + 0.12 * Math.sin(elapsed * 4.5);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(59, 244, 213, 0.72)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = '700 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#a7fff0';
+      ctx.fillText(t.label, t.x, t.y - t.r * pulse - 6);
+      ctx.restore();
+    }
+
+    _drawCompletionFX(ctx, anim) {
+      if (!anim || !anim.active) return;
+
+      ctx.save();
+      // Expanding bioluminescent portal shockwaves
+      for (const ring of anim.rings) {
+        ctx.strokeStyle = `rgba(74, 222, 128, ${ring.alpha.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.shadowColor = '#4ade80';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(anim.x, anim.y, ring.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Celebratory spore burst particles
+      for (const sp of anim.sparks) {
+        ctx.globalAlpha = Math.max(0, sp.life);
+        ctx.fillStyle = sp.color;
+        ctx.shadowColor = sp.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 

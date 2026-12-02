@@ -13,29 +13,66 @@
       this.canvas = elements.canvas;
       this.ui = elements;
 
+      this.currentLevelId = 1;
+      this.levelDef = ns.LEVELS ? ns.LEVELS[1] : null;
       this.state = this.config.STATES.MENU;
       this.lastTimestamp = 0;
       this.runTime = 0;
+      this.timeRemaining = this.levelDef ? this.levelDef.timeLimit : 90;
       this.rafId = null;
 
       this.input = new ns.InputManager(this.canvas, {
         width: this.config.CANVAS_WIDTH,
         height: this.config.CANVAS_HEIGHT
       });
-      this.player = new ns.Player(
-        this.config.CANVAS_WIDTH * 0.5,
-        200,
-        this.config
-      );
+
+      const startPos = this.levelDef?.playerStart || { x: this.config.CANVAS_WIDTH * 0.5, y: 200 };
+      this.player = new ns.Player(startPos.x, startPos.y, this.config);
       this.environment = new ns.Environment(this.config);
       this.water = new ns.WaterSystem(this.config, this.environment);
       this.gates = new ns.GateAndHazardSystem(this.config, this.environment);
+      this.tutorial = new ns.TutorialGuide();
       this.renderer = new ns.Renderer(this.canvas, this.config);
 
+      this.completionAnim = this._createEmptyCompletionAnim();
+
       this._loop = this._loop.bind(this);
+      this._loadCurrentLevel();
       this._bindUI();
       this._bindInputActions();
       this._syncUI();
+    }
+
+    _createEmptyCompletionAnim() {
+      return {
+        active: false,
+        elapsed: 0,
+        progress: 0,
+        x: 480,
+        y: 478,
+        startX: 480,
+        startY: 478,
+        rings: [],
+        sparks: [],
+        ringTimer: 0,
+        outcome: null
+      };
+    }
+
+    _loadCurrentLevel() {
+      this.levelDef = ns.LEVELS ? ns.LEVELS[this.currentLevelId] : null;
+      if (this.levelDef?.playerStart) {
+        this.player.startX = this.levelDef.playerStart.x;
+        this.player.startY = this.levelDef.playerStart.y;
+      }
+      this.environment.loadLevel(this.levelDef);
+      this.gates.loadLevel(this.levelDef);
+      this.water.reset();
+      this.player.reset();
+      this.tutorial.reset();
+      this.runTime = 0;
+      this.timeRemaining = this.levelDef ? this.levelDef.timeLimit : 90;
+      this.completionAnim = this._createEmptyCompletionAnim();
     }
 
     _bindUI() {
@@ -50,27 +87,40 @@
       this.ui.btnLoseRestart.addEventListener('click', () => this.restartGame());
       this.ui.btnLoseMenu.addEventListener('click', () => this.returnToMenu());
 
+      this.ui.btnTutorialHide.addEventListener('click', () => {
+        this.tutorial.setDismissed(true);
+        this._updateHUD();
+      });
+      this.ui.btnTips.addEventListener('click', () => {
+        this.tutorial.setDismissed(!this.tutorial.dismissed);
+        this._updateHUD();
+      });
+
       this.ui.btnFlowDown.addEventListener('click', () => {
         if (this.state === this.config.STATES.PLAYING) {
           this.water.adjustFlow(-this.config.WATER.FLOW_STEP);
+          this.tutorial.notifyPlayerAction();
           this._updateHUD();
         }
       });
       this.ui.btnFlowUp.addEventListener('click', () => {
         if (this.state === this.config.STATES.PLAYING) {
           this.water.adjustFlow(this.config.WATER.FLOW_STEP);
+          this.tutorial.notifyPlayerAction();
           this._updateHUD();
         }
       });
       this.ui.btnSiphonToggle.addEventListener('click', () => {
         if (this.state === this.config.STATES.PLAYING) {
           this.water.toggleSiphon();
+          this.tutorial.notifyPlayerAction();
           this._updateHUD();
         }
       });
       this.ui.btnSiphonNext.addEventListener('click', () => {
         if (this.state === this.config.STATES.PLAYING) {
           this.water.cycleSiphon();
+          this.tutorial.notifyPlayerAction();
           this._updateHUD();
         }
       });
@@ -89,7 +139,13 @@
       });
       this.input.on('restart', () => {
         const S = this.config.STATES;
-        if (this.state === S.PLAYING || this.state === S.PAUSED || this.state === S.WON || this.state === S.LOST) {
+        if (
+          this.state === S.PLAYING ||
+          this.state === S.PAUSED ||
+          this.state === S.COMPLETING ||
+          this.state === S.WON ||
+          this.state === S.LOST
+        ) {
           this.restartGame();
         }
       });
@@ -98,18 +154,21 @@
           this.startGame();
         } else if (this.state === this.config.STATES.PLAYING) {
           this.water.toggleSiphon();
+          this.tutorial.notifyPlayerAction();
           this._updateHUD();
         }
       });
       this.input.on('cycleSiphon', () => {
         if (this.state === this.config.STATES.PLAYING) {
           this.water.cycleSiphon();
+          this.tutorial.notifyPlayerAction();
           this._updateHUD();
         }
       });
       this.input.on('selectSiphon', (idx) => {
         if (this.state === this.config.STATES.PLAYING) {
           this.water.selectSiphon(idx);
+          this.tutorial.notifyPlayerAction();
           this._updateHUD();
         }
       });
@@ -118,6 +177,7 @@
           const consumed = this.water.handlePointerClick(x, y);
           if (consumed) {
             this.input.suppressSteer();
+            this.tutorial.notifyPlayerAction();
             this._updateHUD();
           }
         }
@@ -125,6 +185,7 @@
       this.input.on('wheel', ({ x, y, deltaY }) => {
         if (this.state === this.config.STATES.PLAYING) {
           this.water.handleWheel(x, y, deltaY);
+          this.tutorial.notifyPlayerAction();
           this._updateHUD();
         }
       });
@@ -137,16 +198,8 @@
       this.rafId = requestAnimationFrame(this._loop);
     }
 
-    _resetLevelState() {
-      this.runTime = 0;
-      this.player.reset();
-      this.environment.reset();
-      this.water.reset();
-      this.gates.reset();
-    }
-
     startGame() {
-      this._resetLevelState();
+      this._loadCurrentLevel();
       this.state = this.config.STATES.PLAYING;
       this._syncUI();
       this._updateHUD();
@@ -174,21 +227,95 @@
     }
 
     restartGame() {
-      this._resetLevelState();
+      this._loadCurrentLevel();
       this.state = this.config.STATES.PLAYING;
       this._syncUI();
       this._updateHUD();
     }
 
     returnToMenu() {
-      this._resetLevelState();
+      this._loadCurrentLevel();
       this.state = this.config.STATES.MENU;
       this._syncUI();
     }
 
+    _startCompletionAnimation(outcome) {
+      this.state = this.config.STATES.COMPLETING;
+      const gate = this.gates.gate;
+      const colors = ['#4ade80', '#3bf4d5', '#ffbe4d', '#a7fff0'];
+      const sparks = [];
+      for (let i = 0; i < 36; i++) {
+        const ang = (i / 36) * Math.PI * 2 + Math.random() * 0.25;
+        const speed = 70 + Math.random() * 170;
+        sparks.push({
+          x: gate.x,
+          y: gate.y,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          r: 2 + Math.random() * 3,
+          life: 1,
+          color: colors[i % colors.length]
+        });
+      }
+
+      this.completionAnim = {
+        active: true,
+        elapsed: 0,
+        progress: 0,
+        x: gate.x,
+        y: gate.y,
+        startX: this.player.x,
+        startY: this.player.y,
+        rings: [{ r: 16, alpha: 0.95 }],
+        sparks,
+        ringTimer: 0,
+        outcome
+      };
+      this.gates.pushFeedback('Level 1 Complete! Ascending through the Mycelial Gate!', 'success');
+      this._updateHUD();
+    }
+
+    _updateCompletionAnimation(dt) {
+      const anim = this.completionAnim;
+      anim.elapsed += dt;
+      anim.progress = Math.min(1, anim.elapsed / this.config.COMPLETION_DURATION);
+
+      // Draw player pod smoothly toward portal center with celebratory spin
+      const ease = 1 - Math.pow(1 - anim.progress, 3);
+      this.player.x = anim.startX + (anim.x - anim.startX) * ease;
+      this.player.y = anim.startY + (anim.y - anim.startY) * ease;
+      this.player.angle += dt * 10;
+
+      anim.ringTimer += dt;
+      if (anim.ringTimer >= 0.32) {
+        anim.ringTimer = 0;
+        anim.rings.push({ r: 14, alpha: 0.9 });
+      }
+      for (let i = anim.rings.length - 1; i >= 0; i--) {
+        anim.rings[i].r += 165 * dt;
+        anim.rings[i].alpha -= 0.9 * dt;
+        if (anim.rings[i].alpha <= 0) anim.rings.splice(i, 1);
+      }
+
+      for (let i = anim.sparks.length - 1; i >= 0; i--) {
+        const sp = anim.sparks[i];
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vx *= 0.96;
+        sp.vy *= 0.96;
+        sp.life -= 0.85 * dt;
+        if (sp.life <= 0) anim.sparks.splice(i, 1);
+      }
+
+      if (anim.progress >= 1) {
+        anim.active = false;
+        this._finishRun(anim.outcome);
+      }
+    }
+
     _finishRun(outcome) {
       this.state = outcome.result === 'won' ? this.config.STATES.WON : this.config.STATES.LOST;
-      const statsText = `Time: ${this.runTime.toFixed(1)}s · Mistakes: ${this.gates.mistakes}`;
+      const statsText = `Time: ${this.runTime.toFixed(1)}s · Remaining: ${Math.max(0, this.timeRemaining).toFixed(1)}s · Mistakes: ${this.gates.mistakes}`;
       if (outcome.result === 'won') {
         this.ui.winReason.textContent = outcome.reason;
         this.ui.winStats.textContent = statsText;
@@ -210,16 +337,18 @@
 
     _updateHUD() {
       const vessels = this.environment.vessels;
-      const vA = vessels[0];
-      const vB = vessels[1];
-
-      this._syncVesselHUD(vA, this.ui.hudVesselA, this.ui.barVesselA, this.ui.tickVesselA);
-      this._syncVesselHUD(vB, this.ui.hudVesselB, this.ui.barVesselB, this.ui.tickVesselB);
+      this._syncVesselHUD(vessels[0], this.ui.hudVesselA, this.ui.barVesselA, this.ui.tickVesselA);
+      this._syncVesselHUD(vessels[1], this.ui.hudVesselB, this.ui.barVesselB, this.ui.tickVesselB);
 
       const siphon = this.water.getSelectedSiphon();
       this.ui.hudSiphonName.textContent = siphon.label.toUpperCase();
       this.ui.hudSiphonFlow.textContent = `${Math.round(siphon.flowRate * 100)}%`;
       this.ui.btnSiphonToggle.textContent = siphon.active ? 'ON' : 'OFF';
+
+      const secs = Math.ceil(Math.max(0, this.timeRemaining));
+      this.ui.hudTimer.textContent = `${secs}s`;
+      this.ui.hudTimer.classList.toggle('warn', secs <= 20 && secs > 10);
+      this.ui.hudTimer.classList.toggle('danger', secs <= 10);
 
       this.ui.hudVitality.textContent = `${this.gates.vitality} / ${this.config.PLAYER.MAX_VITALITY}`;
       this.ui.hudVitality.classList.toggle('danger', this.gates.vitality === 1);
@@ -228,6 +357,15 @@
       this.ui.hudGate.textContent = gateOpen ? 'OPEN' : 'LOCKED';
       this.ui.hudGate.classList.toggle('matched', gateOpen);
       this.ui.hudGate.classList.toggle('warn', !gateOpen);
+
+      const prompt = this.state === this.config.STATES.PLAYING
+        ? this.tutorial.getCurrentPrompt(this.environment, this.gates.gate)
+        : null;
+      this.ui.hudTutorial.classList.toggle('hidden', !prompt);
+      if (prompt) {
+        this.ui.tutorialStep.textContent = prompt.stepLabel;
+        this.ui.tutorialText.textContent = prompt.text;
+      }
 
       const fb = this.gates.feedback;
       const showFb = fb.timer > 0;
@@ -259,17 +397,38 @@
 
       if (this.state === this.config.STATES.PLAYING) {
         this.runTime += dt;
+        this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+
         this.player.update(dt, this.input, {
           width: this.config.CANVAS_WIDTH,
           height: this.config.CANVAS_HEIGHT
         });
         this.water.update(dt, this.player, this.input);
-        const outcome = this.gates.update(dt, this.player);
-        this._updateHUD();
-        if (outcome) {
-          this._finishRun(outcome);
+        let outcome = this.gates.update(dt, this.player);
+        if (!outcome && this.timeRemaining <= 0) {
+          outcome = this.gates.triggerTimeOut();
         }
+        this.tutorial.update(dt, {
+          player: this.player,
+          environment: this.environment,
+          gates: this.gates
+        });
+        this._updateHUD();
+
+        if (outcome) {
+          if (outcome.result === 'won') {
+            this._startCompletionAnimation(outcome);
+          } else {
+            this._finishRun(outcome);
+          }
+        }
+      } else if (this.state === this.config.STATES.COMPLETING) {
+        this._updateCompletionAnimation(dt);
       }
+
+      const tutorialPrompt = this.state === this.config.STATES.PLAYING
+        ? this.tutorial.getCurrentPrompt(this.environment, this.gates.gate)
+        : null;
 
       this.renderer.render({
         player: this.player,
@@ -277,6 +436,8 @@
         water: this.water,
         gates: this.gates,
         input: this.input,
+        tutorialPrompt,
+        completionAnim: this.completionAnim,
         state: this.state
       });
 
@@ -290,6 +451,7 @@
     const elements = {
       canvas: document.getElementById('game-canvas'),
       hud: document.getElementById('hud'),
+      hudTimer: document.getElementById('hud-timer'),
       hudVitality: document.getElementById('hud-vitality'),
       hudGate: document.getElementById('hud-gate'),
       hudVesselA: document.getElementById('hud-vessel-a'),
@@ -300,6 +462,11 @@
       tickVesselB: document.getElementById('tick-vessel-b'),
       hudSiphonName: document.getElementById('hud-siphon-name'),
       hudSiphonFlow: document.getElementById('hud-siphon-flow'),
+      hudTutorial: document.getElementById('hud-tutorial'),
+      tutorialStep: document.getElementById('tutorial-step'),
+      tutorialText: document.getElementById('tutorial-text'),
+      btnTutorialHide: document.getElementById('btn-tutorial-hide'),
+      btnTips: document.getElementById('btn-tips'),
       hudFeedback: document.getElementById('hud-feedback'),
       btnFlowDown: document.getElementById('btn-flow-down'),
       btnFlowUp: document.getElementById('btn-flow-up'),

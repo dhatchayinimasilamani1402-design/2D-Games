@@ -1,6 +1,6 @@
 /**
  * Interactive gate logic, dormant spore dead-ends, collision detection,
- * mistake feedback popups, and basic win/lose conditions.
+ * gate timing stability, mistake feedback popups, and win/lose conditions.
  */
 (function (ns) {
   'use strict';
@@ -13,26 +13,36 @@
     constructor(config, environment) {
       this.config = config;
       this.env = environment;
+      this.levelDef = null;
+      this.reset();
+    }
+
+    /** Load gate & dead-end geometry from a level definition. */
+    loadLevel(levelDef) {
+      this.levelDef = levelDef || null;
       this.reset();
     }
 
     /** Reset gate state, spore dead-ends, player vitality, and feedback state. */
     reset() {
+      const gateDef = this.levelDef?.gate || { x: 480, y: 478, width: 96, height: 54 };
       this.gate = {
-        x: 480,
-        y: 478,
-        width: 96,
-        height: 54,
+        x: gateDef.x,
+        y: gateDef.y,
+        width: gateDef.width,
+        height: gateDef.height,
         open: false,
         openProgress: 0,
-        lockedFlash: 0
+        lockedFlash: 0,
+        stability: 0
       };
 
-      this.deadEnds = [
-        { id: 'deadend-west', x: 105, y: 320, radius: 26, pulse: 0.0, hitFlash: 0 },
-        { id: 'deadend-east', x: 855, y: 320, radius: 26, pulse: 1.7, hitFlash: 0 },
-        { id: 'deadend-top', x: 480, y: 92, radius: 24, pulse: 3.1, hitFlash: 0 }
+      const deadEndDef = this.levelDef?.deadEnds || [
+        { id: 'deadend-west', x: 105, y: 320, radius: 26, pulse: 0.0 },
+        { id: 'deadend-east', x: 855, y: 320, radius: 26, pulse: 1.7 },
+        { id: 'deadend-top', x: 480, y: 92, radius: 24, pulse: 3.1 }
       ];
+      this.deadEnds = deadEndDef.map((d) => ({ ...d, hitFlash: 0 }));
 
       this.vitality = this.config.PLAYER.MAX_VITALITY;
       this.invulnTimer = 0;
@@ -48,7 +58,7 @@
       };
       this.screenFlash = { color: 'rgba(244, 63, 94, 0)', alpha: 0 };
       this.popups = [];
-      this.outcome = null; // null | { result: 'won' | 'lost', reason: string }
+      this.outcome = null;
     }
 
     /** Trigger a HUD feedback banner and optional screen-edge flash + floating popup. */
@@ -72,6 +82,16 @@
       }
     }
 
+    /** Force a timeout defeat when level countdown reaches zero. */
+    triggerTimeOut() {
+      if (this.outcome) return this.outcome;
+      this.outcome = {
+        result: 'lost',
+        reason: 'Time expired! The underground fungal canopy sealed before you reached the Gate.'
+      };
+      return this.outcome;
+    }
+
     /** Resolve circle vs axis-aligned rectangle collision; returns true if overlapped. */
     _resolveCircleRect(player, rx, ry, rw, rh, bounce = 0.45) {
       const nearestX = Math.max(rx, Math.min(player.x, rx + rw));
@@ -89,7 +109,6 @@
         nx = dx / dist;
         ny = dy / dist;
       } else {
-        // Inside rect center fallback: push toward nearest edge
         const leftPen = player.x - rx;
         const rightPen = rx + rw - player.x;
         const topPen = player.y - ry;
@@ -114,7 +133,7 @@
     }
 
     /**
-     * Update gate open condition, vessel warnings, collisions, and win/lose checks.
+     * Update gate open condition, stability margin, vessel warnings, collisions, and win/lose checks.
      * @returns {{ result: string, reason: string } | null}
      */
     update(dt, player) {
@@ -146,9 +165,18 @@
       const targetProgress = allMatched ? 1 : 0;
       this.gate.openProgress += (targetProgress - this.gate.openProgress) * Math.min(1, dt * 8);
 
+      // Compute gate balance stability (1 = dead-center target, 0 = at edge of tolerance)
+      const tol = this.config.WATER.TARGET_TOLERANCE;
+      let minStability = 1;
+      for (const v of this.env.vessels) {
+        const ratio = Math.max(0, 1 - Math.abs(v.fill - v.target) / tol);
+        minStability = Math.min(minStability, ratio);
+      }
+      this.gate.stability = allMatched ? minStability : 0;
+
       if (allMatched && !this.wasGateOpen) {
         this.pushFeedback(
-          'Vessels balanced! The Mycelial Gate is OPEN — fly through to win!',
+          'Vessels balanced! The Mycelial Gate is OPEN — enter before water levels drift!',
           'success',
           { x: this.gate.x, y: this.gate.y - 20 },
           'GATE OPEN!'
@@ -270,13 +298,12 @@
           this.gate.lockedFlash = 1;
         }
       } else {
-        // Player enters open gate -> WIN
         const inGateX = player.x >= gx + 8 && player.x <= gx + this.gate.width - 8;
         const inGateY = player.y >= gy + 6 && player.y <= gy + this.gate.height - 4;
         if (inGateX && inGateY) {
           this.outcome = {
             result: 'won',
-            reason: 'You balanced the water vessels and escaped through the Mycelial Gate!'
+            reason: 'You balanced the water vessels and timed the Mycelial Gate!'
           };
           return this.outcome;
         }

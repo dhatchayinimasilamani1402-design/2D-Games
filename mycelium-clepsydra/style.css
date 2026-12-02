@@ -161,6 +161,63 @@ body {
   box-shadow: 0 0 6px var(--glow-amber);
 }
 
+/* Tutorial & Feedback Banners */
+.hud-banners {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.tutorial-banner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 88%;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(8, 22, 34, 0.88);
+  border: 1px solid rgba(59, 244, 213, 0.42);
+  box-shadow: 0 0 18px rgba(59, 244, 213, 0.14);
+  backdrop-filter: blur(6px);
+  font-size: 0.78rem;
+  color: #e2faf4;
+}
+
+.tutorial-banner.hidden {
+  display: none;
+}
+
+.tutorial-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #051614;
+  background: linear-gradient(90deg, var(--glow-cyan), #72f7b8);
+}
+
+.tutorial-text {
+  line-height: 1.35;
+}
+
+.tutorial-close {
+  pointer-events: auto;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.tutorial-close:hover {
+  color: var(--text-primary);
+}
+
 /* Feedback Banner */
 .feedback-banner {
   align-self: center;

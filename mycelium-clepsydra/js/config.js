@@ -11,9 +11,11 @@ window.HyphaeRush.CONFIG = {
     MENU: 'menu',
     PLAYING: 'playing',
     PAUSED: 'paused',
+    COMPLETING: 'completing',
     WON: 'won',
     LOST: 'lost'
   },
+  COMPLETION_DURATION: 1.45,
   PLAYER: {
     RADIUS: 14,
     ACCEL: 1150,

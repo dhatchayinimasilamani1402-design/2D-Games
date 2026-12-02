@@ -14,6 +14,7 @@
       this.width = config.CANVAS_WIDTH;
       this.height = config.CANVAS_HEIGHT;
       this.elapsed = 0;
+      this.levelDef = null;
 
       this.ceilingRoots = this._createCeilingRoots();
       this.bgSilhouettes = this._createBackgroundSilhouettes();
@@ -21,6 +22,12 @@
       this.mushrooms = this._createGlowingMushrooms();
       this.particles = this._createParticles(58);
 
+      this.reset();
+    }
+
+    /** Load a level configuration object and reset entities. */
+    loadLevel(levelDef) {
+      this.levelDef = levelDef || null;
       this.reset();
     }
 
@@ -107,73 +114,39 @@
 
     /** Player-controllable water-drip siphons with initial flow rates. */
     _createSiphons() {
-      return [
-        {
-          id: 'siphon-west',
-          label: 'Siphon W',
-          x: 185,
-          y: 150,
-          radius: 25,
-          active: true,
-          flowRate: 0.35,
-          dripTimer: 0.1
-        },
-        {
-          id: 'siphon-east',
-          label: 'Siphon E',
-          x: 775,
-          y: 150,
-          radius: 25,
-          active: true,
-          flowRate: 0.30,
-          dripTimer: 0.28
-        }
+      const source = this.levelDef?.siphons || [
+        { id: 'siphon-west', label: 'Siphon W', x: 185, y: 150, radius: 25, active: true, flowRate: 0.34 },
+        { id: 'siphon-east', label: 'Siphon E', x: 775, y: 150, radius: 25, active: true, flowRate: 0.34 }
       ];
+      return source.map((s, idx) => ({
+        ...s,
+        dripTimer: idx === 0 ? 0.1 : 0.28
+      }));
     }
 
     /** Hyphae relay junctions guiding flow across the forest canopy. */
     _createJunctions() {
-      return [
+      const source = this.levelDef?.junctions || [
         { id: 'node-w1', x: 325, y: 240, radius: 13 },
         { id: 'node-center', x: 480, y: 295, radius: 16 },
         { id: 'node-e1', x: 635, y: 240, radius: 13 }
       ];
+      return source.map((j) => ({ ...j }));
     }
 
     /** Target water vessels with current fill, smoothed displayFill, and bubbles. */
     _createVessels() {
-      return [
-        {
-          id: 'vessel-left',
-          label: 'Vessel A',
-          shortLabel: 'A',
-          x: 325,
-          y: 430,
-          width: 68,
-          height: 96,
-          fill: 0.32,
-          displayFill: 0.32,
-          target: 0.65,
-          inflow: 0,
-          matched: false,
-          bubbles: []
-        },
-        {
-          id: 'vessel-right',
-          label: 'Vessel B',
-          shortLabel: 'B',
-          x: 635,
-          y: 430,
-          width: 68,
-          height: 96,
-          fill: 0.28,
-          displayFill: 0.28,
-          target: 0.50,
-          inflow: 0,
-          matched: false,
-          bubbles: []
-        }
+      const source = this.levelDef?.vessels || [
+        { id: 'vessel-left', label: 'Vessel A', shortLabel: 'A', x: 325, y: 430, width: 68, height: 96, fill: 0.32, target: 0.65 },
+        { id: 'vessel-right', label: 'Vessel B', shortLabel: 'B', x: 635, y: 430, width: 68, height: 96, fill: 0.28, target: 0.50 }
       ];
+      return source.map((v) => ({
+        ...v,
+        displayFill: v.fill,
+        inflow: 0,
+        matched: false,
+        bubbles: []
+      }));
     }
 
     /** Curved fungal hyphae strands connecting siphons, junctions, and vessels. */
@@ -182,14 +155,14 @@
       const j = this.junctions;
       const v = this.vessels;
       return [
-        { from: s[0], to: j[0], cpX: 235, cpY: 220, phase: 0.0, siphonIndex: 0, flow: 0.35 },
-        { from: s[1], to: j[2], cpX: 725, cpY: 220, phase: 0.35, siphonIndex: 1, flow: 0.30 },
-        { from: j[0], to: j[1], cpX: 405, cpY: 235, phase: 0.6, siphonIndex: 0, flow: 0.35 },
-        { from: j[2], to: j[1], cpX: 555, cpY: 235, phase: 0.15, siphonIndex: 1, flow: 0.30 },
-        { from: j[0], to: { x: v[0].x, y: v[0].y - v[0].height * 0.5 }, cpX: 295, cpY: 325, phase: 0.45, siphonIndex: 0, vesselIndex: 0, flow: 0.35 },
-        { from: j[1], to: { x: v[0].x, y: v[0].y - v[0].height * 0.5 }, cpX: 410, cpY: 360, phase: 0.8, siphonIndex: 1, vesselIndex: 0, flow: 0.12 },
-        { from: j[2], to: { x: v[1].x, y: v[1].y - v[1].height * 0.5 }, cpX: 665, cpY: 325, phase: 0.25, siphonIndex: 1, vesselIndex: 1, flow: 0.30 },
-        { from: j[1], to: { x: v[1].x, y: v[1].y - v[1].height * 0.5 }, cpX: 550, cpY: 360, phase: 0.7, siphonIndex: 0, vesselIndex: 1, flow: 0.12 }
+        { from: s[0], to: j[0], cpX: 235, cpY: 220, phase: 0.0, siphonIndex: 0, flow: s[0].flowRate },
+        { from: s[1], to: j[2], cpX: 725, cpY: 220, phase: 0.35, siphonIndex: 1, flow: s[1].flowRate },
+        { from: j[0], to: j[1], cpX: 405, cpY: 235, phase: 0.6, siphonIndex: 0, flow: s[0].flowRate },
+        { from: j[2], to: j[1], cpX: 555, cpY: 235, phase: 0.15, siphonIndex: 1, flow: s[1].flowRate },
+        { from: j[0], to: { x: v[0].x, y: v[0].y - v[0].height * 0.5 }, cpX: 295, cpY: 325, phase: 0.45, siphonIndex: 0, vesselIndex: 0, flow: s[0].flowRate },
+        { from: j[1], to: { x: v[0].x, y: v[0].y - v[0].height * 0.5 }, cpX: 410, cpY: 360, phase: 0.8, siphonIndex: 1, vesselIndex: 0, flow: s[1].flowRate * 0.28 },
+        { from: j[2], to: { x: v[1].x, y: v[1].y - v[1].height * 0.5 }, cpX: 665, cpY: 325, phase: 0.25, siphonIndex: 1, vesselIndex: 1, flow: s[1].flowRate },
+        { from: j[1], to: { x: v[1].x, y: v[1].y - v[1].height * 0.5 }, cpX: 550, cpY: 360, phase: 0.7, siphonIndex: 0, vesselIndex: 1, flow: s[0].flowRate * 0.28 }
       ];
     }
 
@@ -197,7 +170,6 @@
     update(dt) {
       this.elapsed += dt;
 
-      // Floating glowing particles
       for (const p of this.particles) {
         p.x += (p.vx + Math.sin(this.elapsed + p.phase) * 5) * dt;
         p.y += p.vy * dt;
@@ -210,7 +182,6 @@
         if (p.x > this.width + 12) p.x = -12;
       }
 
-      // Falling water drops scaled by siphon flowRate
       for (const siphon of this.siphons) {
         if (!siphon.active || siphon.flowRate <= 0.02) continue;
         const interval = 0.78 - siphon.flowRate * 0.62;
@@ -246,7 +217,6 @@
         }
       }
 
-      // Advance glowing flow pulses proportional to each link's active flow
       for (const link of this.hyphaeLinks) {
         const speed = 0.14 + (link.flow || 0) * 0.78;
         if (link.flow > 0.01) {

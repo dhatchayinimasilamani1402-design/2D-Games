@@ -20,6 +20,10 @@
               <span id="hud-phase" class="hud-value">Fungal Awakening</span>
             </div>
             <div class="hud-pill">
+              <span class="hud-label">TIME</span>
+              <span id="hud-timer" class="hud-value">90s</span>
+            </div>
+            <div class="hud-pill">
               <span class="hud-label">VITALITY</span>
               <span id="hud-vitality" class="hud-value">3 / 3</span>
             </div>
@@ -49,9 +53,18 @@
           </div>
         </div>
 
-        <!-- Feedback Toast Banner -->
-        <div id="hud-feedback" class="feedback-banner info hidden">
-          Balance Vessel A &amp; Vessel B water levels to unlock the Gate.
+        <!-- Feedback Toast Banner & First-Time Player Tutorial Guide -->
+        <div class="hud-banners">
+          <div id="hud-tutorial" class="tutorial-banner">
+            <span id="tutorial-step" class="tutorial-badge">TIP 1 / 4</span>
+            <span id="tutorial-text" class="tutorial-text">
+              Move with WASD / Arrows (or hold Mouse) to Siphon W, or click Siphon W’s + valve.
+            </span>
+            <button id="btn-tutorial-hide" class="tutorial-close" type="button" title="Hide Tutorial Tips">✕</button>
+          </div>
+          <div id="hud-feedback" class="feedback-banner info hidden">
+            Balance Vessel A &amp; Vessel B water levels to unlock the Gate.
+          </div>
         </div>
 
         <div class="hud-bottom">
@@ -64,6 +77,7 @@
             <button id="btn-siphon-next" class="hud-mini-btn" type="button" title="Switch Siphon (Tab / 1-2)">Next</button>
           </div>
           <div class="hud-actions">
+            <button id="btn-tips" class="hud-btn" type="button" title="Show/Hide Tutorial Tips">Tips</button>
             <button id="btn-pause" class="hud-btn" type="button" title="Pause (Esc / P)">Pause</button>
             <button id="btn-restart" class="hud-btn" type="button" title="Restart (R)">Restart</button>
           </div>
@@ -134,14 +148,16 @@
     </div>
   </div>
 
-  <!-- Modular Engine & Main Game Script -->
+  <!-- Modular Engine, Level Data & Main Game Script -->
   <script defer src="js/config.js"></script>
   <script defer src="js/input.js"></script>
   <script defer src="js/player.js"></script>
   <script defer src="js/environment.js"></script>
   <script defer src="js/water.js"></script>
   <script defer src="js/gates.js"></script>
+  <script defer src="js/tutorial.js"></script>
   <script defer src="js/renderer.js"></script>
+  <script defer src="levels/level1.js"></script>
   <script defer src="game.js"></script>
 </body>
 </html>
