@@ -94,12 +94,21 @@
       };
     }
 
-    /** Switch active level (1 or 2) and refresh menu/HUD state. */
-    selectLevel(levelId) {
-      if (!ns.LEVELS || !ns.LEVELS[levelId]) return;
+    /** Switch active unlocked level (1..5) and refresh menu/HUD state. */
+    selectLevel(levelId, { bypassLock = false } = {}) {
+      if (!ns.LEVELS || !ns.LEVELS[levelId]) return false;
+      if (!bypassLock && !this.scoring.isLevelUnlocked(levelId)) {
+        if (this.ui.menuObjective) {
+          this.ui.menuObjective.textContent =
+            `Level ${levelId} Locked! Clear Level ${levelId - 1} first (or click Practice: Unlock All).`;
+        }
+        this.sound.playError();
+        return false;
+      }
       this.currentLevelId = levelId;
       this._loadCurrentLevel();
       this._syncMenuPicker();
+      return true;
     }
 
     _loadCurrentLevel() {
@@ -257,21 +266,38 @@
       });
     }
 
+    _getLevelPickerPairs() {
+      return [
+        [1, this.ui.btnSelectL1, this.ui.chipMetaL1],
+        [2, this.ui.btnSelectL2, this.ui.chipMetaL2],
+        [3, this.ui.btnSelectL3, this.ui.chipMetaL3],
+        [4, this.ui.btnSelectL4, this.ui.chipMetaL4],
+        [5, this.ui.btnSelectL5, this.ui.chipMetaL5]
+      ];
+    }
+
     _syncMenuPicker() {
-      if (this.ui.btnSelectL1) {
-        this.ui.btnSelectL1.classList.toggle('active', this.currentLevelId === 1);
+      for (const [lvlId, btn, metaEl] of this._getLevelPickerPairs()) {
+        const unlocked = this.scoring.isLevelUnlocked(lvlId);
+        const rec = this.scoring.getBestRecord(lvlId);
+        if (btn) {
+          btn.classList.toggle('active', this.currentLevelId === lvlId);
+          btn.classList.toggle('locked', !unlocked);
+          btn.classList.toggle('cleared', Boolean(rec));
+        }
+        this._syncLevelRecordMeta(lvlId, metaEl, unlocked, rec);
       }
-      if (this.ui.btnSelectL2) {
-        this.ui.btnSelectL2.classList.toggle('active', this.currentLevelId === 2);
+
+      if (this.ui.menuCampaignStatus) {
+        const summary = this.scoring.getCampaignSummary(5);
+        const crown = summary.championshipUnlocked ? ' · ★ CHAMPION' : '';
+        this.ui.menuCampaignStatus.textContent =
+          `Campaign Progress: ${summary.levelsCleared} / ${summary.totalLevels} Cleared · Total Score: ${summary.totalScore} pts${crown}`;
       }
-      if (this.ui.btnSelectL3) {
-        this.ui.btnSelectL3.classList.toggle('active', this.currentLevelId === 3);
-      }
-      if (this.ui.btnSelectL4) {
-        this.ui.btnSelectL4.classList.toggle('active', this.currentLevelId === 4);
-      }
-      if (this.ui.btnSelectL5) {
-        this.ui.btnSelectL5.classList.toggle('active', this.currentLevelId === 5);
+      if (this.ui.btnUnlockAll) {
+        this.ui.btnUnlockAll.textContent = this.scoring.unlockAll
+          ? 'Practice: Unlocked (Lock Campaign)'
+          : 'Practice: Unlock All';
       }
       if (this.ui.btnStart) {
         this.ui.btnStart.textContent = `Start Level ${this.currentLevelId}`;
@@ -282,38 +308,38 @@
       if (this.ui.hudPhase && this.levelDef) {
         this.ui.hudPhase.textContent = this.levelDef.name;
       }
-      this._syncLevelRecordMeta(1, this.ui.chipMetaL1);
-      this._syncLevelRecordMeta(2, this.ui.chipMetaL2);
-      this._syncLevelRecordMeta(3, this.ui.chipMetaL3);
-      this._syncLevelRecordMeta(4, this.ui.chipMetaL4);
-      this._syncLevelRecordMeta(5, this.ui.chipMetaL5);
+
       if (this.ui.menuObjective) {
-        if (this.currentLevelId === 5) {
-          this.ui.menuObjective.textContent =
-            'Level 5 Objective: Master 5 varied Clepsydras (115s limit, max 5 mistakes), dodge Red/Amber/Cyan barriers & 5 spore hazards, and sync 1:West → 2:East → 3:Grand Gate in Cyan Phase!';
-        } else if (this.currentLevelId === 4) {
-          this.ui.menuObjective.textContent =
-            'Level 4 Objective: Redirect water across 4 Vessels (A 68%, B 44%, C 58%, D 74%), dodge barrier combos, and breach 1:West → 2:East → 3:Abyssal Nexus in sequence!';
-        } else if (this.currentLevelId === 3) {
-          this.ui.menuObjective.textContent =
-            'Level 3 Objective: Time Cyan/Amber/Red barriers to balance Vessels A (76%), C (56%) & B (34%), avoid moving & dead-end spores, and enter the Gate in Cyan Phase!';
-        } else if (this.currentLevelId === 2) {
-          this.ui.menuObjective.textContent =
-            'Level 2 Objective: Balance Vessel A (72%) in Lane 1 & Vessel B (42%) in Lane 2 simultaneously, then breach both Emerald & Amber Gates within 12s!';
-        } else {
-          this.ui.menuObjective.textContent =
-            'Level 1 Objective: Learn water-drip siphon flow to match Vessel A (65%) & Vessel B (50%), then enter the Mycelial Gate before time runs out!';
-        }
+        const objectives = {
+          1: 'Level 1 Objective: Learn water-drip siphon flow to match Vessel A (65%) & Vessel B (50%), then enter the Mycelial Gate before time runs out!',
+          2: 'Level 2 Objective: Balance Vessel A (72%) in Lane 1 & Vessel B (42%) in Lane 2 simultaneously, then breach both Emerald & Amber Gates within 12s!',
+          3: 'Level 3 Objective: Time Cyan/Amber/Red barriers to balance Vessels A (76%), C (56%) & B (34%), avoid moving & dead-end spores, and enter the Gate in Cyan Phase!',
+          4: 'Level 4 Objective: Redirect water across 4 Vessels (A 68%, B 44%, C 58%, D 74%), dodge barrier combos, and breach 1:West → 2:East → 3:Abyssal Nexus in sequence!',
+          5: 'Level 5 Objective: Master 5 varied Clepsydras (115s limit, max 5 mistakes), outwit the Ancient Guardian, dodge Red/Amber/Cyan barriers, and sync 1:West → 2:East → 3:Grand Gate in Cyan Phase!'
+        };
+        this.ui.menuObjective.textContent = objectives[this.currentLevelId] || objectives[1];
       }
     }
 
-    _syncLevelRecordMeta(levelId, el) {
+    _syncLevelRecordMeta(levelId, el, unlocked = true, rec = this.scoring.getBestRecord(levelId)) {
       if (!el) return;
-      const rec = this.scoring.getBestRecord(levelId);
-      if (!rec) {
+      if (!unlocked) {
+        el.textContent = `Locked · Clear LVL ${levelId - 1}`;
+      } else if (!rec) {
         el.textContent = 'Best: —';
       } else {
-        el.textContent = `Best: ${rec.bestScore} pts · ${rec.bestTime.toFixed(1)}s`;
+        el.textContent = `★ ${rec.bestScore} pts · ${rec.bestTime.toFixed(1)}s`;
+      }
+    }
+
+    _toggleMute() {
+      const muted = this.sound.toggleMute();
+      if (this.ui.btnSound) {
+        this.ui.btnSound.textContent = muted ? 'Sound: OFF' : 'Sound: ON';
+      }
+      if (!muted) {
+        this.sound.unlock();
+        this.sound.playSiphonClick();
       }
     }
 
@@ -322,41 +348,34 @@
         this.sound.unlock();
         this.startGame();
       });
-      if (this.ui.btnSound) {
-        this.ui.btnSound.addEventListener('click', () => {
-          const muted = this.sound.toggleMute();
-          this.ui.btnSound.textContent = muted ? 'Sound: OFF' : 'Sound: ON';
-          if (!muted) {
-            this.sound.unlock();
-            this.sound.playSiphonClick();
+      if (this.ui.btnUnlockAll) {
+        this.ui.btnUnlockAll.addEventListener('click', () => {
+          this.scoring.toggleUnlockAll();
+          if (!this.scoring.isLevelUnlocked(this.currentLevelId)) {
+            this.selectLevel(1, { bypassLock: true });
+          } else {
+            this._syncMenuPicker();
           }
         });
+      }
+      if (this.ui.btnSound) {
+        this.ui.btnSound.addEventListener('click', () => this._toggleMute());
       }
       this.ui.btnPause.addEventListener('click', () => this.togglePause());
       this.ui.btnResume.addEventListener('click', () => this.resumeGame());
       this.ui.btnRestart.addEventListener('click', () => this.restartGame());
       this.ui.btnMenu.addEventListener('click', () => this.returnToMenu());
 
-      if (this.ui.btnSelectL1) {
-        this.ui.btnSelectL1.addEventListener('click', () => this.selectLevel(1));
-      }
-      if (this.ui.btnSelectL2) {
-        this.ui.btnSelectL2.addEventListener('click', () => this.selectLevel(2));
-      }
-      if (this.ui.btnSelectL3) {
-        this.ui.btnSelectL3.addEventListener('click', () => this.selectLevel(3));
-      }
-      if (this.ui.btnSelectL4) {
-        this.ui.btnSelectL4.addEventListener('click', () => this.selectLevel(4));
-      }
-      if (this.ui.btnSelectL5) {
-        this.ui.btnSelectL5.addEventListener('click', () => this.selectLevel(5));
+      for (const [lvlId, btn] of this._getLevelPickerPairs()) {
+        if (btn) {
+          btn.addEventListener('click', () => this.selectLevel(lvlId));
+        }
       }
       if (this.ui.btnWinNext) {
         this.ui.btnWinNext.addEventListener('click', () => {
           const nextId = this.currentLevelId + 1;
           if (ns.LEVELS && ns.LEVELS[nextId]) {
-            this.selectLevel(nextId);
+            this.selectLevel(nextId, { bypassLock: true });
             this.startGame();
           }
         });
@@ -393,9 +412,13 @@
           this.togglePause();
         }
       });
+      this.input.on('toggleMute', () => {
+        this._toggleMute();
+      });
       this.input.on('restart', () => {
         const S = this.config.STATES;
         if (
+          this.state === S.INTRO ||
           this.state === S.PLAYING ||
           this.state === S.PAUSED ||
           this.state === S.COMPLETING ||
@@ -488,10 +511,10 @@
       this.rafId = requestAnimationFrame(this._loop);
     }
 
-    startGame() {
+    startGame({ skipIntro = false } = {}) {
       this._loadCurrentLevel();
       this.lastTimestamp = performance.now();
-      if (this.levelDef?.hasIntro) {
+      if (this.levelDef?.hasIntro && !skipIntro) {
         this._startIntroAnimation();
       } else {
         this.state = this.config.STATES.PLAYING;
@@ -581,7 +604,7 @@
     }
 
     restartGame() {
-      this.startGame();
+      this.startGame({ skipIntro: true });
     }
 
     /** Recover from collision/timeout failure back to last safe position once per run. */
@@ -812,6 +835,8 @@
         if (this.ui.loseTip) {
           if (this.currentLevelId === 5) {
             this.ui.loseTip.textContent = 'Tip: Avoid vessel overflows/dry-outs (-3s & 1 mistake toward the 5-mistake limit), wait for Cyan Phase, and sync 1:West → 2:East → 3:Grand Gate within 22s!';
+          } else if (this.currentLevelId === 4) {
+            this.ui.loseTip.textContent = 'Tip: Redirect Diverter Valves (Click / F) to split water across Vessels A–D, cross collapsing fungal bridges quickly, and breach 1:West → 2:East → 3:Abyssal Nexus within 18s!';
           } else if (this.currentLevelId === 3) {
             this.ui.loseTip.textContent = 'Tip: Steady Siphon W near ~42% and Siphon E near ~32%, wait for Cyan Phase + Red Barrier drop, and avoid dead-end alcoves!';
           } else if (this.currentLevelId === 2 && this.gates.incorrectGateOpenings > 0) {
@@ -835,6 +860,9 @@
       this.ui.winOverlay.classList.toggle('hidden', this.state !== S.WON);
       this.ui.loseOverlay.classList.toggle('hidden', this.state !== S.LOST);
       this.ui.hud.classList.toggle('hidden', this.state === S.MENU);
+      if (this.ui.btnPause) {
+        this.ui.btnPause.textContent = this.state === S.PAUSED ? 'Resume' : 'Pause';
+      }
       if (this.ui.btnTips) {
         this.ui.btnTips.style.display = '';
         this.ui.btnTips.textContent = this.currentLevelId >= 2 ? 'Goals' : 'Tips';
@@ -1006,6 +1034,13 @@
 
       if (this.state !== this.config.STATES.PAUSED) {
         this.environment.update(dt);
+        if (typeof this.sound.updateMusic === 'function') {
+          this.sound.updateMusic(dt, {
+            state: this.state,
+            levelId: this.currentLevelId,
+            urgent: this.timeRemaining <= 25
+          });
+        }
       }
 
       if (this.state === this.config.STATES.PLAYING) {
@@ -1152,6 +1187,7 @@
       loseReason: document.getElementById('lose-reason'),
       loseStats: document.getElementById('lose-stats'),
       loseTip: document.getElementById('lose-tip'),
+      menuCampaignStatus: document.getElementById('menu-campaign-status'),
       menuObjective: document.getElementById('menu-objective'),
       chipMetaL1: document.getElementById('chip-meta-l1'),
       chipMetaL2: document.getElementById('chip-meta-l2'),
@@ -1164,6 +1200,7 @@
       btnSelectL4: document.getElementById('btn-select-l4'),
       btnSelectL5: document.getElementById('btn-select-l5'),
       btnStart: document.getElementById('btn-start'),
+      btnUnlockAll: document.getElementById('btn-unlock-all'),
       btnSound: document.getElementById('btn-sound'),
       btnPause: document.getElementById('btn-pause'),
       btnResume: document.getElementById('btn-resume'),
