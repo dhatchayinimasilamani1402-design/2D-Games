@@ -4,10 +4,21 @@
 (function (ns) {
   'use strict';
 
+  const LEVEL_SCALES = {
+    1: [220.0, 261.63, 293.66, 329.63, 392.0, 440.0],
+    2: [246.94, 293.66, 329.63, 392.0, 440.0, 493.88],
+    3: [196.0, 233.08, 261.63, 293.66, 349.23, 392.0],
+    4: [174.61, 207.65, 233.08, 261.63, 311.13, 349.23],
+    5: [164.81, 196.0, 220.0, 246.94, 293.66, 329.63]
+  };
+  const ARPEGGIO_PATTERN = [0, 2, 4, 3, 5, 2, 1, 4];
+
   class SoundManager {
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.musicTimer = 0;
+      this.musicStep = 0;
     }
 
     /** Lazily create/resume AudioContext on first user interaction. */
@@ -31,6 +42,42 @@
     toggleMute() {
       this.muted = !this.muted;
       return this.muted;
+    }
+
+    /**
+     * Advance adaptive procedural subterranean background music on frame delta.
+     * Plays only during active states when unlocked and unmuted.
+     */
+    updateMusic(dt, { state = 'menu', levelId = 1, urgent = false } = {}) {
+      if (this.muted || !this.ctx || (state !== 'playing' && state !== 'intro')) return;
+      const interval = urgent ? 0.34 : Math.max(0.38, 0.56 - (levelId - 1) * 0.035);
+      this.musicTimer += dt;
+      if (this.musicTimer < interval) return;
+      this.musicTimer -= interval;
+
+      const scale = LEVEL_SCALES[levelId] || LEVEL_SCALES[1];
+      const noteIdx = ARPEGGIO_PATTERN[this.musicStep % ARPEGGIO_PATTERN.length];
+      const freq = scale[noteIdx % scale.length];
+
+      // Gentle crystalline pulse note
+      this._playTone({
+        freq,
+        endFreq: freq * 0.995,
+        duration: interval * 0.88,
+        type: levelId >= 4 ? 'triangle' : 'sine',
+        gain: 0.022
+      });
+
+      // Subterranean root bass note every 4th step
+      if (this.musicStep % 4 === 0) {
+        this._playTone({
+          freq: scale[0] * 0.5,
+          duration: interval * 3.4,
+          type: 'sine',
+          gain: 0.03
+        });
+      }
+      this.musicStep += 1;
     }
 
     /** Play a smooth frequency envelope tone. */

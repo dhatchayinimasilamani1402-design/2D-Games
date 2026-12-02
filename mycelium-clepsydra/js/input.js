@@ -119,6 +119,8 @@
           this._emit('selectSiphon', 3);
         } else if (code === 'KeyF') {
           this._emit('redirectWater');
+        } else if (code === 'KeyM') {
+          this._emit('toggleMute');
         }
       }
       this.keys.add(code);

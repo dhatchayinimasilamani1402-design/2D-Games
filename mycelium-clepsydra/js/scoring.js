@@ -6,31 +6,73 @@
   'use strict';
 
   const STORAGE_KEY = 'hyphae_rush_records_v1';
+  const PROGRESS_KEY = 'hyphae_rush_progress_v1';
+  const TOTAL_LEVELS = 5;
 
   class ScoringSystem {
     constructor() {
-      this.records = this._loadRecords();
+      this.records = this._loadJson(STORAGE_KEY) || {};
+      const prog = this._loadJson(PROGRESS_KEY) || {};
+      let highestCleared = 0;
+      for (const k of Object.keys(this.records)) {
+        highestCleared = Math.max(highestCleared, Number(k) || 0);
+      }
+      this.unlockedUpTo = Math.max(
+        1,
+        Math.min(TOTAL_LEVELS, Math.max(prog.unlockedUpTo || 1, highestCleared + 1))
+      );
+      this.unlockAll = Boolean(prog.unlockAll);
       this.reset();
     }
 
-    /** Load persisted best scores and times safely. */
-    _loadRecords() {
+    /** Safely load JSON data from localStorage when available. */
+    _loadJson(key) {
       try {
-        if (typeof localStorage === 'undefined') return {};
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : {};
+        if (typeof localStorage === 'undefined') return null;
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
       } catch (_) {
-        return {};
+        return null;
       }
     }
 
-    _saveRecords() {
+    /** Safely save JSON data to localStorage when available. */
+    _saveJson(key, value) {
       try {
         if (typeof localStorage === 'undefined') return;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.records));
+        localStorage.setItem(key, JSON.stringify(value));
       } catch (_) {
         // Ignore storage restrictions
       }
+    }
+
+    /** Return whether a level is currently unlocked via progression or practice mode. */
+    isLevelUnlocked(levelId) {
+      return this.unlockAll || levelId <= 1 || levelId <= this.unlockedUpTo;
+    }
+
+    /** Unlock the next campaign level after clearing completedLevelId. */
+    unlockNextLevel(completedLevelId) {
+      const next = Math.min(TOTAL_LEVELS, (Number(completedLevelId) || 1) + 1);
+      if (next > this.unlockedUpTo) {
+        this.unlockedUpTo = next;
+        this._saveProgress();
+      }
+      return this.unlockedUpTo;
+    }
+
+    /** Toggle all-levels practice unlock mode and persist preference. */
+    toggleUnlockAll(force = null) {
+      this.unlockAll = force === null ? !this.unlockAll : Boolean(force);
+      this._saveProgress();
+      return this.unlockAll;
+    }
+
+    _saveProgress() {
+      this._saveJson(PROGRESS_KEY, {
+        unlockedUpTo: this.unlockedUpTo,
+        unlockAll: this.unlockAll
+      });
     }
 
     /** Reset per-run scoring state. */
@@ -40,7 +82,8 @@
       this.accuracyPoints = 0;
       this.matchBonuses = 0;
       this.gateBonuses = 0;
-      this.precisionSamples = [];
+      this.precisionSum = 0;
+      this.precisionCount = 0;
       this.awardedVesselMatches = new Set();
       this.awardedBullseyes = new Set();
       this.awardedGates = new Set();
@@ -85,7 +128,8 @@
         const v = vessels[i];
         const err = Math.abs(v.fill - v.target);
         const closeness = Math.max(0, 1 - err / Math.max(0.01, tolerance * 3));
-        this.precisionSamples.push(closeness);
+        this.precisionSum += closeness;
+        this.precisionCount += 1;
 
         if (v.matched) {
           const isBullseye = err <= 0.015;
@@ -126,8 +170,8 @@
         avgFinalAcc += Math.max(0, 1 - err / Math.max(0.01, tolerance));
       }
       avgFinalAcc = vessels.length > 0 ? avgFinalAcc / vessels.length : 0;
-      const sampleAvg = this.precisionSamples.length > 0
-        ? this.precisionSamples.reduce((a, b) => a + b, 0) / this.precisionSamples.length
+      const sampleAvg = this.precisionCount > 0
+        ? this.precisionSum / this.precisionCount
         : avgFinalAcc;
       const precisionBonus = Math.round((avgFinalAcc * 0.65 + sampleAvg * 0.35) * 400);
 
@@ -153,7 +197,8 @@
         bestScore: Math.max(prev.bestScore, totalScore),
         bestTime: prev.bestTime === null ? runTime : Math.min(prev.bestTime, runTime)
       };
-      this._saveRecords();
+      this._saveJson(STORAGE_KEY, this.records);
+      this.unlockNextLevel(levelId);
 
       this.liveScore = totalScore;
       this.lastBreakdown = {
