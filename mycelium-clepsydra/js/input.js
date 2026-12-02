@@ -103,11 +103,10 @@
           this._emit('pause');
         } else if (code === 'KeyR') {
           this._emit('restart');
-        } else if (code === 'Enter' || code === 'Space') {
+        } else if (code === 'Enter') {
           this._emit('start');
-          if (code === 'Space') {
-            this._emit('toggleSiphon');
-          }
+        } else if (code === 'Space') {
+          this._emit('space');
         } else if (code === 'Tab') {
           this._emit('cycleSiphon');
         } else if (code === 'Digit1') {

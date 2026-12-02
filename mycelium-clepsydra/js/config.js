@@ -10,14 +10,18 @@ window.HyphaeRush.CONFIG = {
   STATES: {
     MENU: 'menu',
     PLAYING: 'playing',
-    PAUSED: 'paused'
+    PAUSED: 'paused',
+    WON: 'won',
+    LOST: 'lost'
   },
   PLAYER: {
     RADIUS: 14,
     ACCEL: 1150,
     MAX_SPEED: 340,
     FRICTION: 0.91,
-    TRAIL_MAX: 26
+    TRAIL_MAX: 26,
+    MAX_VITALITY: 3,
+    INVULN_DURATION: 1.15
   },
   WATER: {
     SIPHON_INTERACT_RADIUS: 82,
@@ -44,6 +48,10 @@ window.HyphaeRush.CONFIG = {
     VESSEL_RIM: 'rgba(110, 231, 255, 0.55)',
     TARGET_MARKER: '#ffbe4d',
     MATCHED_GLOW: '#4ade80',
+    GATE_LOCKED: '#f59e0b',
+    GATE_OPEN: '#4ade80',
+    SPORE_HAZARD: '#f43f5e',
+    SPORE_DORMANT: '#9f1239',
     PLAYER_CORE: '#e9fff9',
     PLAYER_GLOW: '#3bf4d5',
     PLAYER_RING: '#ffbe4d',

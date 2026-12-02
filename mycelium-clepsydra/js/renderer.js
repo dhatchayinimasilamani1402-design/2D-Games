@@ -1,6 +1,6 @@
 /**
  * HTML5 Canvas renderer for the underground fungal forest, hyphae network,
- * water-drip siphons, vessels, particles, and player spore pod.
+ * water-drip siphons, vessels, interactive gate, spore dead-ends, and feedback.
  */
 (function (ns) {
   'use strict';
@@ -27,8 +27,10 @@
       this._drawBackgroundSilhouettes(ctx, env);
       this._drawFungalRoots(ctx, env);
       this._drawHyphaeNetwork(ctx, env);
+      this._drawGate(ctx, env, state.gates.gate);
+      this._drawDeadEnds(ctx, env, state.gates.deadEnds);
       this._drawVessels(ctx, env);
-      this._drawSiphons(ctx, env);
+      this._drawSiphons(ctx, env, state.water);
       this._drawDripsAndSplashes(ctx, env);
       this._drawSoilFloor(ctx);
       this._drawCeilingRoots(ctx, env);
@@ -36,11 +38,13 @@
       this._drawParticles(ctx, env);
       this._drawCavernBorder(ctx);
 
-      if (state.input.pointer.down) {
+      if (state.input.pointer.down && !state.input.pointer.steerSuppressed) {
         this._drawPointerTarget(ctx, state.input.pointer.x, state.input.pointer.y);
       }
 
-      this._drawPlayer(ctx, state.player);
+      this._drawPlayer(ctx, state.player, state.gates.invulnTimer);
+      this._drawPopups(ctx, state.gates.popups);
+      this._drawScreenFlash(ctx, state.gates.screenFlash);
     }
 
     _drawCavernBackdrop(ctx, env) {
@@ -52,7 +56,6 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Soft volumetric bioluminescent haze pools
       const pools = [
         { x: 185, y: 155, r: 170, color: 'rgba(59, 244, 213, 0.08)' },
         { x: 480, y: 310, r: 220, color: 'rgba(107, 229, 255, 0.07)' },
@@ -106,45 +109,44 @@
         const sy = link.from.y;
         const ex = link.to.x;
         const ey = link.to.y;
+        const flow = link.flow || 0;
 
-        // Outer bioluminescent sheath
-        ctx.strokeStyle = 'rgba(59, 244, 213, 0.26)';
-        ctx.lineWidth = 6;
+        ctx.strokeStyle = `rgba(59, 244, 213, ${(0.12 + flow * 0.34).toFixed(2)})`;
+        ctx.lineWidth = 4 + flow * 4.5;
         ctx.shadowColor = this.config.COLORS.HYPHA_GLOW;
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = 6 + flow * 12;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(link.cpX, link.cpY, ex, ey);
         ctx.stroke();
 
-        // Inner glowing filament
-        ctx.strokeStyle = this.config.COLORS.HYPHA_CORE;
-        ctx.lineWidth = 1.8;
-        ctx.shadowBlur = 6;
+        ctx.strokeStyle = flow > 0.02 ? this.config.COLORS.HYPHA_CORE : 'rgba(130, 165, 178, 0.35)';
+        ctx.lineWidth = 1.4 + flow * 1.2;
+        ctx.shadowBlur = 4;
         ctx.stroke();
 
-        // Animated water-flow pulse traveling along the quadratic curve
-        const t = link.phase;
-        const inv = 1 - t;
-        const px = inv * inv * sx + 2 * inv * t * link.cpX + t * t * ex;
-        const py = inv * inv * sy + 2 * inv * t * link.cpY + t * t * ey;
+        if (flow > 0.02) {
+          const t = link.phase;
+          const inv = 1 - t;
+          const px = inv * inv * sx + 2 * inv * t * link.cpX + t * t * ex;
+          const py = inv * inv * sy + 2 * inv * t * link.cpY + t * t * ey;
 
-        ctx.fillStyle = this.config.COLORS.WATER_TOP;
-        ctx.shadowColor = this.config.COLORS.WATER_TOP;
-        ctx.shadowBlur = 14;
-        ctx.beginPath();
-        ctx.arc(px, py, 4.2, 0, Math.PI * 2);
-        ctx.fill();
+          ctx.fillStyle = this.config.COLORS.WATER_TOP;
+          ctx.shadowColor = this.config.COLORS.WATER_TOP;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(px, py, 3 + flow * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
-      // Junction relay nodes
       for (const node of env.junctions) {
-        const pulse = 1 + 0.1 * Math.sin(env.elapsed * 3 + node.x * 0.02);
+        const pulse = 1 + 0.08 * Math.sin(env.elapsed * 3 + node.x * 0.02);
         ctx.fillStyle = '#0c1c2c';
         ctx.strokeStyle = this.config.COLORS.HYPHA_GLOW;
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.2;
         ctx.shadowColor = this.config.COLORS.HYPHA_GLOW;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = 12;
         ctx.beginPath();
         ctx.arc(node.x, node.y, node.radius * pulse, 0, Math.PI * 2);
         ctx.fill();
@@ -152,22 +154,155 @@
 
         ctx.fillStyle = this.config.COLORS.HYPHA_CORE;
         ctx.beginPath();
-        ctx.arc(node.x, node.y, 4.2, 0, Math.PI * 2);
+        ctx.arc(node.x, node.y, 4, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    _drawSiphons(ctx, env) {
+    _roundRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    _drawGate(ctx, env, gate) {
+      const left = gate.x - gate.width * 0.5;
+      const top = gate.y - gate.height * 0.5;
+      const isOpen = gate.open;
+      const accent = isOpen ? this.config.COLORS.GATE_OPEN : this.config.COLORS.GATE_LOCKED;
+
       ctx.save();
-      for (const s of env.siphons) {
+      // Portal interior glow
+      const portalGrad = ctx.createRadialGradient(
+        gate.x, gate.y, 4,
+        gate.x, gate.y, gate.width * 0.65
+      );
+      portalGrad.addColorStop(0, isOpen ? 'rgba(74, 222, 128, 0.55)' : 'rgba(245, 158, 11, 0.14)');
+      portalGrad.addColorStop(1, 'rgba(8, 15, 25, 0.85)');
+
+      ctx.fillStyle = portalGrad;
+      ctx.strokeStyle = gate.lockedFlash > 0 ? this.config.COLORS.SPORE_HAZARD : accent;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = gate.lockedFlash > 0 ? this.config.COLORS.SPORE_HAZARD : accent;
+      ctx.shadowBlur = isOpen ? 22 : 12 + gate.lockedFlash * 16;
+
+      this._roundRectPath(ctx, left, top, gate.width, gate.height, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sliding mycelial gate bars
+      const gap = gate.openProgress * (gate.width * 0.44);
+      const halfSpan = gate.width * 0.44 - gap;
+      if (halfSpan > 3) {
+        ctx.fillStyle = gate.lockedFlash > 0 ? 'rgba(244, 63, 94, 0.85)' : 'rgba(245, 158, 11, 0.72)';
+        ctx.fillRect(left + 6, top + 10, halfSpan, gate.height - 20);
+        ctx.fillRect(left + gate.width - 6 - halfSpan, top + 10, halfSpan, gate.height - 20);
+      }
+
+      // Gate status label
+      ctx.shadowBlur = 0;
+      ctx.font = '700 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isOpen ? '#dcfce7' : '#fde68a';
+      ctx.fillText(isOpen ? 'GATE OPEN' : 'GATE LOCKED', gate.x, top - 8);
+      ctx.restore();
+    }
+
+    _drawDeadEnds(ctx, env, deadEnds) {
+      ctx.save();
+      for (const spore of deadEnds) {
+        const pulse = 1 + 0.1 * Math.sin(spore.pulse);
+        const r = spore.radius * pulse;
+
+        // Hazard aura
+        ctx.fillStyle = spore.hitFlash > 0 ? 'rgba(244, 63, 94, 0.45)' : 'rgba(159, 18, 57, 0.25)';
+        ctx.beginPath();
+        ctx.arc(spore.x, spore.y, r * 1.38, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Spore sac body
+        ctx.shadowColor = this.config.COLORS.SPORE_HAZARD;
+        ctx.shadowBlur = 14 + spore.hitFlash * 12;
+        ctx.fillStyle = '#3b0a1a';
+        ctx.strokeStyle = this.config.COLORS.SPORE_HAZARD;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(spore.x, spore.y, spore.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Toxic spore nodes around rim
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#fb7185';
+        for (let k = 0; k < 6; k++) {
+          const ang = spore.pulse * 0.4 + (k * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.arc(
+            spore.x + Math.cos(ang) * (spore.radius * 0.65),
+            spore.y + Math.sin(ang) * (spore.radius * 0.65),
+            3.2,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
+
+        ctx.font = '700 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fda4af';
+        ctx.fillText('SPORE DEAD-END', spore.x, spore.y + spore.radius + 14);
+      }
+      ctx.restore();
+    }
+
+    _drawSiphons(ctx, env, water) {
+      ctx.save();
+      for (let i = 0; i < env.siphons.length; i++) {
+        const s = env.siphons[i];
+        const isSelected = water.selectedIndex === i;
+        const isNear = water.nearIndex === i;
         const glow = 0.8 + 0.2 * Math.sin(env.elapsed * 3.2 + s.x);
 
-        // Fungal siphon funnel cup
-        ctx.shadowColor = this.config.COLORS.WATER_TOP;
-        ctx.shadowBlur = 16 * glow;
-        ctx.fillStyle = 'rgba(14, 34, 52, 0.92)';
-        ctx.strokeStyle = this.config.COLORS.WATER_TOP;
+        // Selection / proximity halo
+        if (isSelected || isNear) {
+          ctx.strokeStyle = isNear ? this.config.COLORS.HYPHA_GLOW : 'rgba(107, 229, 255, 0.55)';
+          ctx.lineWidth = isNear ? 2.5 : 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.radius + 13, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Flow arc gauge around siphon
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius + 7, Math.PI * 0.8, Math.PI * 2.2);
+        ctx.stroke();
+
+        if (s.flowRate > 0) {
+          ctx.strokeStyle = s.active ? this.config.COLORS.WATER_TOP : '#64748b';
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.radius + 7, Math.PI * 0.8, Math.PI * (0.8 + 1.4 * s.flowRate));
+          ctx.stroke();
+        }
+
+        // Funnel cup
+        ctx.shadowColor = s.active ? this.config.COLORS.WATER_TOP : '#475569';
+        ctx.shadowBlur = s.active ? 16 * glow : 4;
+        ctx.fillStyle = 'rgba(14, 34, 52, 0.94)';
+        ctx.strokeStyle = s.active ? this.config.COLORS.WATER_TOP : '#64748b';
         ctx.lineWidth = 2.4;
 
         ctx.beginPath();
@@ -178,19 +313,43 @@
         ctx.fill();
         ctx.stroke();
 
-        // Glowing rim ring
-        ctx.fillStyle = 'rgba(107, 229, 255, 0.24)';
+        ctx.fillStyle = s.active ? 'rgba(107, 229, 255, 0.24)' : 'rgba(100, 116, 139, 0.16)';
         ctx.beginPath();
         ctx.ellipse(s.x, s.y - 12, s.radius, 6.5, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Valve core indicator
-        ctx.fillStyle = s.active ? this.config.COLORS.HYPHA_GLOW : '#64748b';
-        ctx.beginPath();
-        ctx.arc(s.x, s.y + 7, 4.5, 0, Math.PI * 2);
-        ctx.fill();
+        // Flow % label
+        ctx.shadowBlur = 0;
+        ctx.font = '700 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = s.active ? '#e0f7ff' : '#94a3b8';
+        const pct = Math.round(s.flowRate * 100);
+        ctx.fillText(`${s.label}: ${s.active ? pct + '%' : 'OFF'}`, s.x, s.y - 28);
+
+        // Clickable - and + valve buttons below siphon
+        const ctrl = water.getSiphonControls(s, i);
+        this._drawValveButton(ctx, ctrl.minus, '−', water.hoveredControl?.index === i && water.hoveredControl?.action === 'minus');
+        this._drawValveButton(ctx, ctrl.plus, '+', water.hoveredControl?.index === i && water.hoveredControl?.action === 'plus');
       }
+      ctx.restore();
+    }
+
+    _drawValveButton(ctx, btn, symbol, hovered) {
+      ctx.save();
+      ctx.fillStyle = hovered ? 'rgba(59, 244, 213, 0.35)' : 'rgba(10, 22, 36, 0.9)';
+      ctx.strokeStyle = hovered ? this.config.COLORS.HYPHA_GLOW : 'rgba(107, 229, 255, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(btn.x, btn.y, btn.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f0fdfa';
+      ctx.font = '700 14px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(symbol, btn.x, btn.y + 0.5);
       ctx.restore();
     }
 
@@ -225,32 +384,20 @@
         const top = v.y - v.height * 0.5;
         const radius = 12;
 
-        // Rounded chalice vessel path
-        ctx.beginPath();
-        ctx.moveTo(left + radius, top);
-        ctx.lineTo(left + v.width - radius, top);
-        ctx.quadraticCurveTo(left + v.width, top, left + v.width, top + radius);
-        ctx.lineTo(left + v.width, top + v.height - radius);
-        ctx.quadraticCurveTo(left + v.width, top + v.height, left + v.width - radius, top + v.height);
-        ctx.lineTo(left + radius, top + v.height);
-        ctx.quadraticCurveTo(left, top + v.height, left, top + v.height - radius);
-        ctx.lineTo(left, top + radius);
-        ctx.quadraticCurveTo(left, top, left + radius, top);
-        ctx.closePath();
-
-        // Glass body
+        this._roundRectPath(ctx, left, top, v.width, v.height, radius);
         ctx.fillStyle = this.config.COLORS.VESSEL_GLASS;
         ctx.fill();
 
-        // Clipped animated water interior
+        // Clipped smooth animated water interior
         ctx.save();
         ctx.clip();
-        const waterHeight = v.height * v.fill;
+        const waterHeight = v.height * v.displayFill;
         const waterTopY = top + v.height - waterHeight;
-        const wave = Math.sin(env.elapsed * 3.1 + v.x * 0.05) * 2.5;
+        const waveAmp = 1.6 + Math.min(3.5, v.inflow * 26);
+        const wave = Math.sin(env.elapsed * 3.4 + v.x * 0.05) * waveAmp;
 
         const wGrad = ctx.createLinearGradient(0, waterTopY, 0, top + v.height);
-        wGrad.addColorStop(0, this.config.COLORS.WATER_TOP);
+        wGrad.addColorStop(0, v.matched ? '#5eead4' : this.config.COLORS.WATER_TOP);
         wGrad.addColorStop(1, this.config.COLORS.WATER_DEEP);
         ctx.fillStyle = wGrad;
         ctx.beginPath();
@@ -261,26 +408,40 @@
         ctx.closePath();
         ctx.fill();
 
-        // Water meniscus highlight
-        ctx.strokeStyle = 'rgba(218, 250, 255, 0.8)';
-        ctx.lineWidth = 1.6;
+        // Rising bubbles inside vessel
+        ctx.fillStyle = 'rgba(224, 249, 255, 0.72)';
+        for (const b of v.bubbles) {
+          ctx.beginPath();
+          ctx.arc(b.x, top + v.height - b.yOffset, b.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Meniscus highlight
+        ctx.strokeStyle = 'rgba(224, 252, 255, 0.85)';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(left, waterTopY);
         ctx.quadraticCurveTo(v.x, waterTopY + wave, left + v.width, waterTopY);
         ctx.stroke();
         ctx.restore();
 
-        // Vessel glowing rim
-        ctx.strokeStyle = this.config.COLORS.VESSEL_RIM;
-        ctx.lineWidth = 2.2;
-        ctx.shadowColor = this.config.COLORS.WATER_TOP;
-        ctx.shadowBlur = 12;
+        // Vessel outer rim
+        ctx.strokeStyle = v.matched ? this.config.COLORS.MATCHED_GLOW : this.config.COLORS.VESSEL_RIM;
+        ctx.lineWidth = v.matched ? 2.8 : 2.2;
+        ctx.shadowColor = v.matched ? this.config.COLORS.MATCHED_GLOW : this.config.COLORS.WATER_TOP;
+        ctx.shadowBlur = v.matched ? 18 : 10;
         ctx.stroke();
 
-        // Target fill level marker line
-        const targetY = top + v.height * (1 - v.target);
+        // Tolerance band & dashed target line
+        const tol = this.config.WATER.TARGET_TOLERANCE;
+        const bandTop = top + v.height * (1 - Math.min(1, v.target + tol));
+        const bandBot = top + v.height * (1 - Math.max(0, v.target - tol));
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = this.config.COLORS.TARGET_MARKER;
+        ctx.fillStyle = v.matched ? 'rgba(74, 222, 128, 0.18)' : 'rgba(255, 190, 77, 0.12)';
+        ctx.fillRect(left + 2, bandTop, v.width - 4, bandBot - bandTop);
+
+        const targetY = top + v.height * (1 - v.target);
+        ctx.strokeStyle = v.matched ? this.config.COLORS.MATCHED_GLOW : this.config.COLORS.TARGET_MARKER;
         ctx.lineWidth = 2;
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
@@ -290,7 +451,7 @@
         ctx.setLineDash([]);
 
         // Measurement ticks
-        ctx.strokeStyle = 'rgba(200, 240, 255, 0.28)';
+        ctx.strokeStyle = 'rgba(200, 240, 255, 0.3)';
         ctx.lineWidth = 1;
         for (let tick = 0.25; tick <= 0.75; tick += 0.25) {
           const ty = top + v.height * (1 - tick);
@@ -298,6 +459,22 @@
           ctx.moveTo(left + 4, ty);
           ctx.lineTo(left + 12, ty);
           ctx.stroke();
+        }
+
+        // Current vs Target Water-Level Readout above/below vessel
+        const curPct = Math.round(v.fill * 100);
+        const tgtPct = Math.round(v.target * 100);
+        ctx.textAlign = 'center';
+        ctx.font = '700 11px "Segoe UI", sans-serif';
+        ctx.fillStyle = v.matched ? '#86efac' : '#e0f2fe';
+        ctx.fillText(`${v.label}: ${curPct}% / ${tgtPct}%`, v.x, top - 10);
+
+        if (v.matched) {
+          ctx.fillStyle = '#4ade80';
+          ctx.fillText('MATCHED', v.x, top + v.height + 16);
+        } else {
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillText(`TARGET ${tgtPct}%`, v.x, top + v.height + 16);
         }
       }
       ctx.restore();
@@ -352,7 +529,6 @@
         ctx.translate(m.x, m.y);
         ctx.rotate(m.tilt);
 
-        // Stalk
         ctx.strokeStyle = 'rgba(162, 198, 210, 0.55)';
         ctx.lineWidth = Math.max(3, m.capR * 0.26);
         ctx.lineCap = 'round';
@@ -361,14 +537,12 @@
         ctx.quadraticCurveTo(m.capR * 0.16, -m.h * 0.5, 0, -m.h);
         ctx.stroke();
 
-        // Under-gill glow ellipse
         ctx.fillStyle = m.color;
         ctx.globalAlpha = 0.28 * pulse;
         ctx.beginPath();
         ctx.ellipse(0, -m.h + 2, m.capR * 0.85, m.capR * 0.22, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Glowing cap dome
         ctx.globalAlpha = 0.72 * pulse;
         ctx.shadowColor = m.color;
         ctx.shadowBlur = 20;
@@ -378,7 +552,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Bioluminescent spots on cap
         if (m.spots) {
           ctx.shadowBlur = 0;
           ctx.globalAlpha = 0.75;
@@ -430,9 +603,14 @@
       ctx.restore();
     }
 
-    _drawPlayer(ctx, player) {
-      // Bioluminescent trail
-      ctx.save();
+    _drawPlayer(ctx, player, invulnTimer) {
+      if (invulnTimer > 0 && Math.floor(invulnTimer * 12) % 2 === 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+      } else {
+        ctx.save();
+      }
+
       for (let i = 0; i < player.trail.length; i++) {
         const node = player.trail[i];
         const ratio = (i + 1) / player.trail.length;
@@ -441,10 +619,7 @@
         ctx.arc(node.x, node.y, player.radius * 0.72 * ratio, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.restore();
 
-      // Player pod with directional nose & pulse aura
-      ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
 
@@ -474,6 +649,34 @@
       ctx.arc(-2, 0, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
+      ctx.restore();
+    }
+
+    _drawPopups(ctx, popups) {
+      ctx.save();
+      ctx.font = '700 13px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      for (const p of popups) {
+        const alpha = Math.min(1, p.life);
+        ctx.globalAlpha = alpha;
+        if (p.tone === 'danger') ctx.fillStyle = '#fda4af';
+        else if (p.tone === 'warn') ctx.fillStyle = '#fde68a';
+        else if (p.tone === 'success') ctx.fillStyle = '#86efac';
+        else ctx.fillStyle = '#bae6fd';
+        ctx.shadowColor = '#000000';
+        ctx.shadowBlur = 6;
+        ctx.fillText(p.text, p.x, p.y);
+      }
+      ctx.restore();
+    }
+
+    _drawScreenFlash(ctx, flash) {
+      if (!flash || flash.alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = flash.alpha;
+      ctx.strokeStyle = flash.color;
+      ctx.lineWidth = 18;
+      ctx.strokeRect(9, 9, this.width - 18, this.height - 18);
       ctx.restore();
     }
   }

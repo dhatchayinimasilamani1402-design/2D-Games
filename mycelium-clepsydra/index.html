@@ -11,38 +11,76 @@
     <div id="canvas-wrapper">
       <canvas id="game-canvas" width="960" height="600" aria-label="Hyphae Rush Game Canvas"></canvas>
 
-      <!-- Minimal HUD Overlay -->
+      <!-- Live HUD Overlay -->
       <div id="hud" class="overlay hidden" aria-live="polite">
         <div class="hud-top">
-          <div class="hud-pill">
-            <span class="hud-label">LEVEL 1</span>
-            <span id="hud-phase" class="hud-value">Fungal Awakening (Phase 2)</span>
+          <div class="hud-group">
+            <div class="hud-pill">
+              <span class="hud-label">LEVEL 1</span>
+              <span id="hud-phase" class="hud-value">Fungal Awakening</span>
+            </div>
+            <div class="hud-pill">
+              <span class="hud-label">VITALITY</span>
+              <span id="hud-vitality" class="hud-value">3 / 3</span>
+            </div>
+            <div class="hud-pill">
+              <span class="hud-label">GATE</span>
+              <span id="hud-gate" class="hud-value">LOCKED</span>
+            </div>
           </div>
-          <div class="hud-pill">
-            <span class="hud-label">SPEED</span>
-            <span id="hud-speed" class="hud-value">0 px/s</span>
-          </div>
-          <div class="hud-pill">
-            <span class="hud-label">INPUT</span>
-            <span id="hud-input" class="hud-value">Idle</span>
+
+          <div class="hud-group">
+            <div class="hud-pill vessel-pill">
+              <span class="hud-label">VESSEL A</span>
+              <div class="vessel-bar-wrap">
+                <div id="bar-vessel-a" class="vessel-bar-fill"></div>
+                <div id="tick-vessel-a" class="vessel-bar-target"></div>
+              </div>
+              <span id="hud-vessel-a" class="hud-value">32% / 65%</span>
+            </div>
+            <div class="hud-pill vessel-pill">
+              <span class="hud-label">VESSEL B</span>
+              <div class="vessel-bar-wrap">
+                <div id="bar-vessel-b" class="vessel-bar-fill"></div>
+                <div id="tick-vessel-b" class="vessel-bar-target"></div>
+              </div>
+              <span id="hud-vessel-b" class="hud-value">28% / 50%</span>
+            </div>
           </div>
         </div>
+
+        <!-- Feedback Toast Banner -->
+        <div id="hud-feedback" class="feedback-banner info hidden">
+          Balance Vessel A &amp; Vessel B water levels to unlock the Gate.
+        </div>
+
         <div class="hud-bottom">
-          <button id="btn-pause" class="hud-btn" type="button" title="Pause (Esc / P)">Pause</button>
-          <button id="btn-restart" class="hud-btn" type="button" title="Restart (R)">Restart</button>
+          <div class="hud-pill siphon-controls">
+            <span class="hud-label" id="hud-siphon-name">SIPHON W</span>
+            <span id="hud-siphon-flow" class="hud-value">35%</span>
+            <button id="btn-flow-down" class="hud-mini-btn" type="button" title="Decrease Flow (Q / -)">−</button>
+            <button id="btn-flow-up" class="hud-mini-btn" type="button" title="Increase Flow (E / +)">+</button>
+            <button id="btn-siphon-toggle" class="hud-mini-btn" type="button" title="Toggle Siphon (Space)">ON</button>
+            <button id="btn-siphon-next" class="hud-mini-btn" type="button" title="Switch Siphon (Tab / 1-2)">Next</button>
+          </div>
+          <div class="hud-actions">
+            <button id="btn-pause" class="hud-btn" type="button" title="Pause (Esc / P)">Pause</button>
+            <button id="btn-restart" class="hud-btn" type="button" title="Restart (R)">Restart</button>
+          </div>
         </div>
       </div>
 
       <!-- Main Menu Overlay -->
       <div id="menu-overlay" class="overlay modal-backdrop">
         <div class="modal-card">
-          <div class="badge">LEVEL 1 · PHASE 2 ENVIRONMENT</div>
+          <div class="badge">LEVEL 1 · FUNGAL AWAKENING</div>
           <h1 class="game-title">Hyphae Rush</h1>
           <p class="game-subtitle">The Underground Race</p>
           <p class="menu-desc">
-            Explore the bioluminescent underground fungal forest, water-drip siphons, hyphae network, and vessels.
-            Steer with <strong>WASD / Arrow Keys</strong> or <strong>Mouse Click &amp; Hold</strong>.
-            Press <strong>P / Esc</strong> to pause or <strong>R</strong> to restart.
+            Control the water-drip siphons to balance <strong>Vessel A</strong> and <strong>Vessel B</strong>
+            at their target levels, unlock the <strong>Mycelial Gate</strong>, and avoid
+            <strong>Dormant Spore Dead-Ends</strong>.<br />
+            Move: <strong>WASD / Arrows / Mouse</strong> · Flow: <strong>Q / E / Wheel / Click ±</strong> · Toggle: <strong>Space</strong>
           </p>
           <div class="menu-actions">
             <button id="btn-start" class="primary-btn" type="button">Start Fungal Awakening</button>
@@ -61,6 +99,38 @@
           </div>
         </div>
       </div>
+
+      <!-- Win Overlay -->
+      <div id="win-overlay" class="overlay modal-backdrop hidden">
+        <div class="modal-card compact">
+          <div class="badge badge-win">GATE BREACHED</div>
+          <h2 class="modal-title title-win">Level 1 Complete!</h2>
+          <p id="win-reason" class="menu-desc">
+            You balanced the water vessels and escaped through the Mycelial Gate!
+          </p>
+          <p id="win-stats" class="stats-line">Time: 0.0s · Mistakes: 0</p>
+          <div class="menu-actions">
+            <button id="btn-win-restart" class="primary-btn" type="button">Play Again</button>
+            <button id="btn-win-menu" class="secondary-btn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lose Overlay -->
+      <div id="lose-overlay" class="overlay modal-backdrop hidden">
+        <div class="modal-card compact">
+          <div class="badge badge-lose">SPORE COLLAPSE</div>
+          <h2 class="modal-title title-lose">Run Failed</h2>
+          <p id="lose-reason" class="menu-desc">
+            Your spore-runner was overwhelmed by Dormant Spore Dead-Ends!
+          </p>
+          <p id="lose-stats" class="stats-line">Time: 0.0s · Mistakes: 0</p>
+          <div class="menu-actions">
+            <button id="btn-lose-restart" class="primary-btn" type="button">Try Again</button>
+            <button id="btn-lose-menu" class="secondary-btn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -69,6 +139,8 @@
   <script defer src="js/input.js"></script>
   <script defer src="js/player.js"></script>
   <script defer src="js/environment.js"></script>
+  <script defer src="js/water.js"></script>
+  <script defer src="js/gates.js"></script>
   <script defer src="js/renderer.js"></script>
   <script defer src="game.js"></script>
 </body>
