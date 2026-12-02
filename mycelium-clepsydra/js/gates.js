@@ -81,6 +81,9 @@
       this.invulnTimer = 0;
       this.mistakes = 0;
       this.incorrectGateOpenings = 0;
+      this.timingPenalties = 0;
+      this.timePenaltyTotal = 0;
+      this.pendingTimePenalty = 0;
       this.overflowWarned = {};
       this.emptyWarned = {};
 
@@ -118,6 +121,21 @@
           life: 1.15
         });
       }
+    }
+
+    /** Record a countdown timing penalty in seconds. */
+    applyTimePenalty(seconds) {
+      if (seconds <= 0) return;
+      this.timingPenalties += 1;
+      this.timePenaltyTotal += seconds;
+      this.pendingTimePenalty += seconds;
+    }
+
+    /** Drain pending timing penalty seconds to apply to level countdown. */
+    consumePendingTimePenalty() {
+      const val = this.pendingTimePenalty;
+      this.pendingTimePenalty = 0;
+      return val;
     }
 
     /** Force a timeout defeat when level countdown reaches zero. */
@@ -221,8 +239,9 @@
       if (this.colorPhase.enabled) {
         this.colorPhase.timer -= dt;
         if (this.colorPhase.timer <= 0) {
+          const prevPhase = this.colorPhase.current;
           const order = this.colorPhase.order;
-          const nextIdx = (order.indexOf(this.colorPhase.current) + 1) % order.length;
+          const nextIdx = (order.indexOf(prevPhase) + 1) % order.length;
           const nextPhase = order[nextIdx];
           this.colorPhase.current = nextPhase;
           this.colorPhase.duration = this.colorPhase.durations[nextPhase] || 3.0;
@@ -230,8 +249,14 @@
 
           if (this.sound) this.sound.playPhaseChange(nextPhase);
           if (nextPhase === 'red') {
+            const missedCyan = prevPhase === 'cyan' && this.gatesList.some((g) => g.vesselsMatched && !g.breached);
             this.screenFlash = { color: 'rgba(244, 63, 94, 0.24)', alpha: 0.9 };
-            this.pushFeedback('RED PHASE: Gate locked! Wait for Cyan phase.', 'info', { x: this.gate.x, y: this.gate.y - 24 }, 'RED PHASE');
+            if (missedCyan) {
+              this.applyTimePenalty(2.0);
+              this.pushFeedback('Missed Cyan window! -2.0s Timing Penalty.', 'warn', { x: this.gate.x, y: this.gate.y - 24 }, 'MISSED CYAN! -2s');
+            } else {
+              this.pushFeedback('RED PHASE: Gate locked! Wait for Cyan phase.', 'info', { x: this.gate.x, y: this.gate.y - 24 }, 'RED PHASE');
+            }
           } else if (nextPhase === 'amber') {
             this.screenFlash = { color: 'rgba(245, 158, 11, 0.24)', alpha: 0.9 };
             this.pushFeedback('AMBER PHASE: Gate warning — Cyan phase approaching!', 'info', { x: this.gate.x, y: this.gate.y - 24 }, 'AMBER WARNING');
@@ -372,33 +397,38 @@
       player.x = Math.max(margin, Math.min(this.config.CANVAS_WIDTH - margin, player.x));
       player.y = Math.max(margin, Math.min(this.config.CANVAS_HEIGHT - margin, player.y));
 
-      // 6. Collision with Dormant Spore Dead-Ends
-      for (const spore of this.deadEnds) {
-        spore.pulse += dt * 2.6;
-        if (spore.hitFlash > 0) {
-          spore.hitFlash = Math.max(0, spore.hitFlash - dt * 2.5);
-        }
-        const dx = player.x - spore.x;
-        const dy = player.y - spore.y;
-        const dist = Math.hypot(dx, dy);
-        const minDist = player.radius + spore.radius;
+      // 6. Collision with Spore Hazards (delegated to SporeHazardSystem when supplied)
+      if (this.spores) {
+        const sporeOutcome = this.spores.resolveCollisions(player, this);
+        if (sporeOutcome) return sporeOutcome;
+      } else {
+        for (const spore of this.deadEnds) {
+          spore.pulse += dt * 2.6;
+          if (spore.hitFlash > 0) {
+            spore.hitFlash = Math.max(0, spore.hitFlash - dt * 2.5);
+          }
+          const dx = player.x - spore.x;
+          const dy = player.y - spore.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = player.radius + spore.radius;
 
-        if (dist < minDist) {
-          const nx = dist > 0.001 ? dx / dist : 0;
-          const ny = dist > 0.001 ? dy / dist : 1;
-          const overlap = minDist - dist;
-          player.x += nx * (overlap + 4);
-          player.y += ny * (overlap + 4);
-          player.vx = nx * 210;
-          player.vy = ny * 210;
-          spore.hitFlash = 1;
+          if (dist < minDist) {
+            const nx = dist > 0.001 ? dx / dist : 0;
+            const ny = dist > 0.001 ? dy / dist : 1;
+            const overlap = minDist - dist;
+            player.x += nx * (overlap + 4);
+            player.y += ny * (overlap + 4);
+            player.vx = nx * 210;
+            player.vy = ny * 215;
+            spore.hitFlash = 1;
 
-          this._applyMistakePenalty(
-            'Dormant Spore Dead-End hit!',
-            { x: spore.x, y: spore.y },
-            'SPORE HIT! -1'
-          );
-          if (this.outcome) return this.outcome;
+            this._applyMistakePenalty(
+              'Dormant Spore Dead-End hit!',
+              { x: spore.x, y: spore.y },
+              'SPORE HIT! -1'
+            );
+            if (this.outcome) return this.outcome;
+          }
         }
       }
 
@@ -425,14 +455,17 @@
               }
             } else if (gate.lockedFlash <= 0.1) {
               this.mistakes += 1;
+              if (this.colorPhase.enabled && !phaseAllowsGate) {
+                this.applyTimePenalty(2.5);
+              }
               const msg = this.colorPhase.enabled && !phaseAllowsGate
-                ? `Gate sealed by ${this.colorPhase.current.toUpperCase()} Phase! Wait for CYAN Phase.`
+                ? `Gate sealed by ${this.colorPhase.current.toUpperCase()} Phase (-2.5s)! Wait for CYAN.`
                 : 'Gate is sealed! Match both Vessel A and Vessel B target water levels first.';
               this.pushFeedback(
                 msg,
                 'warn',
                 { x: gate.x, y: gy },
-                this.colorPhase.enabled && !phaseAllowsGate ? `${this.colorPhase.current.toUpperCase()} LOCK!` : 'GATE LOCKED!'
+                this.colorPhase.enabled && !phaseAllowsGate ? `${this.colorPhase.current.toUpperCase()} -2.5s` : 'GATE LOCKED!'
               );
             }
             gate.lockedFlash = 1;

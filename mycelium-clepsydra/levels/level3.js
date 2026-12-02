@@ -108,10 +108,17 @@ window.HyphaeRush.LEVELS[3] = {
     width: 96,
     height: 54
   },
+  deadEndZones: [
+    { id: 'alcove-west', x: 24, y: 374, width: 168, height: 158, label: 'DANGER · DEAD END' },
+    { id: 'alcove-east', x: 768, y: 374, width: 168, height: 158, label: 'DANGER · DEAD END' }
+  ],
   deadEnds: [
-    { id: 'deadend-storm-1', x: 365, y: 295, radius: 18, pulse: 0.5 },
-    { id: 'deadend-storm-2', x: 595, y: 295, radius: 18, pulse: 2.2 },
-    { id: 'deadend-storm-3', x: 110, y: 435, radius: 22, pulse: 1.3 },
-    { id: 'deadend-storm-4', x: 850, y: 435, radius: 22, pulse: 3.1 }
+    // Moving spore patrols across mid & upper passages
+    { id: 'moving-spore-w', x: 365, y: 295, radius: 17, pulse: 0.5, patrol: { axis: 'x', range: 46, speed: 1.7, phase: 0 } },
+    { id: 'moving-spore-e', x: 595, y: 295, radius: 17, pulse: 2.2, patrol: { axis: 'x', range: 46, speed: 1.7, phase: 3.14 } },
+    { id: 'moving-spore-top', x: 480, y: 74, radius: 16, pulse: 1.1, patrol: { axis: 'x', range: 110, speed: 1.4, phase: 0.7 } },
+    // Lethal dead-end spore cores inside the West & East alcoves
+    { id: 'lethal-deadend-w', x: 105, y: 455, radius: 24, pulse: 1.3, lethal: true },
+    { id: 'lethal-deadend-e', x: 855, y: 455, radius: 24, pulse: 3.1, lethal: true }
   ]
 };

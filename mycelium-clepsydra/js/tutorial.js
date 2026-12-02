@@ -96,7 +96,7 @@
         }
         return {
           stepLabel: 'OBJ 1 / 2',
-          text: 'Time Cyan & Amber barriers to reach Siphons W/E (or use Z/X & C/V) and match Vessels A & B!',
+          text: 'Match Vessels A (76%), C (62%) & B (34%) using barrier-gated siphons (Z/X & C/V) while dodging moving & dead-end spores!',
           target: null
         };
       }

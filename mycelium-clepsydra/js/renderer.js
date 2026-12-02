@@ -27,13 +27,14 @@
       this._drawAnimatedFronds(ctx, env);
       this._drawAnimatedPolyps(ctx, env);
       this._drawBackgroundSilhouettes(ctx, env);
+      this._drawDeadEndZones(ctx, env, state.spores);
       this._drawFungalRoots(ctx, env);
       this._drawLaneWalls(ctx, env);
       this._drawHyphaeNetwork(ctx, env);
       this._drawBarriers(ctx, env, state.barriers);
       this._drawDualGateSyncLink(ctx, env, state.gates);
       this._drawGates(ctx, env, state.gates);
-      this._drawDeadEnds(ctx, env, state.gates.deadEnds);
+      this._drawDeadEnds(ctx, env, state.spores || state.gates.deadEnds);
       this._drawVessels(ctx, env);
       this._drawSiphons(ctx, env, state.water);
       this._drawDripsAndSplashes(ctx, env);
@@ -235,20 +236,27 @@
         const ex = link.to.x;
         const ey = link.to.y;
         const flow = link.flow || 0;
+        const throttled = Boolean(link.throttled);
 
-        ctx.strokeStyle = `rgba(59, 244, 213, ${(0.12 + flow * 0.34).toFixed(2)})`;
-        ctx.lineWidth = 4 + flow * 4.5;
-        ctx.shadowColor = this.config.COLORS.HYPHA_GLOW;
-        ctx.shadowBlur = 6 + flow * 12;
+        ctx.strokeStyle = throttled
+          ? 'rgba(245, 158, 11, 0.25)'
+          : `rgba(59, 244, 213, ${(0.12 + flow * 0.34).toFixed(2)})`;
+        ctx.lineWidth = throttled ? 3 : 4 + flow * 4.5;
+        ctx.shadowColor = throttled ? '#f59e0b' : this.config.COLORS.HYPHA_GLOW;
+        ctx.shadowBlur = throttled ? 4 : 6 + flow * 12;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(link.cpX, link.cpY, ex, ey);
         ctx.stroke();
 
-        ctx.strokeStyle = flow > 0.02 ? this.config.COLORS.HYPHA_CORE : 'rgba(130, 165, 178, 0.35)';
+        ctx.strokeStyle = throttled
+          ? 'rgba(251, 191, 36, 0.55)'
+          : (flow > 0.02 ? this.config.COLORS.HYPHA_CORE : 'rgba(130, 165, 178, 0.35)');
         ctx.lineWidth = 1.4 + flow * 1.2;
         ctx.shadowBlur = 4;
+        if (throttled) ctx.setLineDash([5, 5]);
         ctx.stroke();
+        ctx.setLineDash([]);
 
         if (flow > 0.02) {
           const t = link.phase;
@@ -502,39 +510,89 @@
       ctx.restore();
     }
 
-    _drawDeadEnds(ctx, env, deadEnds) {
+    _drawDeadEndZones(ctx, env, sporeSystem) {
+      const zones = sporeSystem?.deadEndZones;
+      if (!zones || zones.length === 0) return;
+
+      ctx.save();
+      const pulse = 0.5 + 0.5 * Math.sin(env.elapsed * 3.5);
+      for (const z of zones) {
+        this._roundRectPath(ctx, z.x, z.y, z.width, z.height, 12);
+        ctx.fillStyle = `rgba(127, 29, 29, ${(0.14 + 0.08 * pulse).toFixed(2)})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(244, 63, 94, ${(0.35 + 0.25 * pulse).toFixed(2)})`;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([7, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = '700 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(253, 164, 175, 0.78)';
+        ctx.fillText(z.label || 'DANGER · DEAD END', z.x + z.width * 0.5, z.y + 16);
+      }
+      ctx.restore();
+    }
+
+    _drawDeadEnds(ctx, env, sporeSource) {
+      const deadEnds = sporeSource?.hazards || sporeSource || [];
       ctx.save();
       for (const spore of deadEnds) {
         const pulse = 1 + 0.1 * Math.sin(spore.pulse);
         const r = spore.radius * pulse;
+        const warn = spore.warningLevel || 0;
+
+        // Telegraph warning flare wave
+        if (spore.flareWave !== undefined) {
+          const fwR = spore.radius + spore.flareWave * (spore.lethal ? 26 : 16);
+          ctx.strokeStyle = `rgba(244, 63, 94, ${((1 - spore.flareWave) * 0.42).toFixed(2)})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(spore.x, spore.y, fwR, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Proximity warning radar ring
+        if (warn > 0.05) {
+          ctx.strokeStyle = `rgba(251, 191, 36, ${(0.35 + warn * 0.65).toFixed(2)})`;
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.arc(spore.x, spore.y, spore.radius + 18 + Math.sin(env.elapsed * 14) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
 
         // Hazard aura
-        ctx.fillStyle = spore.hitFlash > 0 ? 'rgba(244, 63, 94, 0.45)' : 'rgba(159, 18, 57, 0.25)';
+        ctx.fillStyle = spore.hitFlash > 0
+          ? 'rgba(244, 63, 94, 0.48)'
+          : (spore.lethal ? 'rgba(190, 18, 60, 0.34)' : 'rgba(159, 18, 57, 0.25)');
         ctx.beginPath();
-        ctx.arc(spore.x, spore.y, r * 1.38, 0, Math.PI * 2);
+        ctx.arc(spore.x, spore.y, r * 1.4, 0, Math.PI * 2);
         ctx.fill();
 
         // Spore sac body
         ctx.shadowColor = this.config.COLORS.SPORE_HAZARD;
-        ctx.shadowBlur = 14 + spore.hitFlash * 12;
-        ctx.fillStyle = '#3b0a1a';
-        ctx.strokeStyle = this.config.COLORS.SPORE_HAZARD;
-        ctx.lineWidth = 2.4;
+        ctx.shadowBlur = (spore.lethal ? 20 : 14) + spore.hitFlash * 12;
+        ctx.fillStyle = spore.lethal ? '#4c0519' : '#3b0a1a';
+        ctx.strokeStyle = spore.moving ? '#fb923c' : this.config.COLORS.SPORE_HAZARD;
+        ctx.lineWidth = spore.lethal ? 3 : 2.4;
         ctx.beginPath();
         ctx.arc(spore.x, spore.y, spore.radius, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Toxic spore nodes around rim
+        // Orbiting toxic nodes around rim
         ctx.shadowBlur = 0;
-        ctx.fillStyle = '#fb7185';
-        for (let k = 0; k < 6; k++) {
-          const ang = spore.pulse * 0.4 + (k * Math.PI) / 3;
+        ctx.fillStyle = spore.moving ? '#fdba74' : '#fb7185';
+        const nodeCount = spore.lethal ? 8 : 6;
+        for (let k = 0; k < nodeCount; k++) {
+          const ang = spore.pulse * 0.4 + (k * Math.PI * 2) / nodeCount;
           ctx.beginPath();
           ctx.arc(
             spore.x + Math.cos(ang) * (spore.radius * 0.65),
             spore.y + Math.sin(ang) * (spore.radius * 0.65),
-            3.2,
+            spore.lethal ? 3.5 : 3.0,
             0,
             Math.PI * 2
           );
@@ -543,8 +601,11 @@
 
         ctx.font = '700 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#fda4af';
-        ctx.fillText('SPORE DEAD-END', spore.x, spore.y + spore.radius + 14);
+        ctx.fillStyle = warn > 0.2 ? '#fde047' : '#fda4af';
+        const label = warn > 0.25
+          ? 'DANGER!'
+          : (spore.lethal ? 'LETHAL DEAD-END' : (spore.moving ? 'MOVING SPORE' : 'SPORE DEAD-END'));
+        ctx.fillText(label, spore.x, spore.y + spore.radius + 14);
       }
       ctx.restore();
     }

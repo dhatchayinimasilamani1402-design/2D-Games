@@ -1,5 +1,5 @@
 /**
- * Controls player-operated water siphons, hyphae flow routing,
+ * Controls player-operated water siphons, barrier-gated hyphae flow routing,
  * vessel water-level balancing, and smooth water animations.
  */
 (function (ns) {
@@ -28,7 +28,7 @@
       this.selectedIndex = 0;
       this.nearIndex = -1;
       this.hoveredControl = null;
-      this._syncLinkFlows();
+      this._syncLinkFlows(null);
     }
 
     /** Update mid-run pressure multiplier as countdown time grows urgent. */
@@ -62,7 +62,7 @@
       if (delta > 0 && !siphon.active && siphon.flowRate > 0) {
         siphon.active = true;
       }
-      this._syncLinkFlows();
+      this._syncLinkFlows(null);
     }
 
     /** Toggle a siphon on or off. */
@@ -70,7 +70,7 @@
       const siphon = this.env.siphons[index];
       if (!siphon) return;
       siphon.active = !siphon.active;
-      this._syncLinkFlows();
+      this._syncLinkFlows(null);
     }
 
     /** Get clickable canvas hit regions for each siphon's `-`, `+`, and cup valve. */
@@ -134,13 +134,32 @@
       this.adjustFlow(step, targetIndex);
     }
 
-    /** Propagate siphon rates onto hyphae links using per-link weights. */
-    _syncLinkFlows() {
+    /** Propagate siphon rates onto hyphae links, modulated by linked barrier phases. */
+    _syncLinkFlows(barrierSystem) {
+      const barrierMap = {};
+      if (barrierSystem && barrierSystem.barriers) {
+        for (const b of barrierSystem.barriers) {
+          barrierMap[b.id] = b;
+        }
+      }
+
       for (const link of this.env.hyphaeLinks) {
         const siphon = this.env.siphons[link.siphonIndex];
         const baseFlow = siphon && siphon.active ? siphon.flowRate : 0;
         const weight = link.weight !== undefined ? link.weight : 1;
-        link.flow = baseFlow * weight;
+        let gateMult = 1;
+        link.throttled = false;
+
+        if (link.barrierId && barrierMap[link.barrierId]) {
+          const b = barrierMap[link.barrierId];
+          if (b.solid) {
+            gateMult = 0.25;
+            link.throttled = true;
+          } else {
+            gateMult = 1.15;
+          }
+        }
+        link.flow = baseFlow * weight * gateMult;
       }
     }
 
@@ -148,8 +167,7 @@
      * Advance siphon proximity selection, held flow adjustment, vessel water levels,
      * and smooth visual water animations.
      */
-    update(dt, player, input) {
-      // Auto-select nearest siphon when the player pod moves close
+    update(dt, player, input, barrierSystem = null) {
       let closestIdx = -1;
       let closestDist = this.cfg.SIPHON_INTERACT_RADIUS;
       for (let i = 0; i < this.env.siphons.length; i++) {
@@ -165,13 +183,11 @@
       }
       this.nearIndex = closestIdx;
 
-      // Held keyboard flow adjustment (Q / E or - / + for selected siphon)
       const adjustDir = input.getFlowAdjustDirection();
       if (adjustDir !== 0) {
         this.adjustFlow(adjustDir * this.cfg.FLOW_HOLD_RATE * dt, this.selectedIndex);
       }
 
-      // Simultaneous dual-siphon hotkeys (Z/X for Siphon 1, C/V for Siphon 2)
       if (typeof input.getDualSiphonDirections === 'function') {
         const dualDirs = input.getDualSiphonDirections();
         for (let idx = 0; idx < dualDirs.length; idx++) {
@@ -182,9 +198,8 @@
       }
 
       this.updateHover(input.pointer.x, input.pointer.y);
-      this._syncLinkFlows();
+      this._syncLinkFlows(barrierSystem);
 
-      // Compute independent incoming water for each vessel weighted by incoming link capacity
       const inflows = this.env.vessels.map(() => 0);
       const totalWeights = this.env.vessels.map(() => 0);
       for (const link of this.env.hyphaeLinks) {
@@ -204,24 +219,20 @@
         const netInflow = (inflows[i] / normWeight) * maxInflow;
         vessel.inflow = netInflow;
 
-        // Independent water-level tracking against each vessel's seepage rate
         const netRate = netInflow - drainRate;
         vessel.netRate = netRate;
         vessel.trend = netRate > 0.004 ? 'up' : (netRate < -0.004 ? 'down' : 'steady');
         vessel.fill = Math.max(0, Math.min(1, vessel.fill + netRate * dt));
 
-        // Smooth visual displayFill interpolation
         const lerpFactor = Math.min(1, dt * this.cfg.DISPLAY_SMOOTH_SPEED);
         vessel.displayFill += (vessel.fill - vessel.displayFill) * lerpFactor;
 
-        // Check whether water level matches target within level tolerance
         vessel.matched = Math.abs(vessel.fill - vessel.target) <= this.tolerance;
 
         this._updateVesselBubbles(vessel, dt);
       }
     }
 
-    /** Spawn and animate subtle water bubbles inside vessels proportional to inflow. */
     _updateVesselBubbles(vessel, dt) {
       if (vessel.inflow > 0.015 && vessel.displayFill > 0.08 && Math.random() < vessel.inflow * 18 * dt) {
         vessel.bubbles.push({

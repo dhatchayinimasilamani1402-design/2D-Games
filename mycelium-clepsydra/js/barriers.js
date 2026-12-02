@@ -162,18 +162,26 @@
         if (gateSystem) {
           const center = { x: b.x + b.width * 0.5, y: b.y + b.height * 0.5 };
           if (b.meta.damaging) {
+            if (gateSystem.invulnTimer <= 0 && typeof gateSystem.applyTimePenalty === 'function') {
+              gateSystem.applyTimePenalty(3.0);
+            }
             gateSystem._applyMistakePenalty(
-              'Red Barrier shock! Wait for the red plasma beam to drop.',
+              'Red Barrier shock (-3.0s)! Wait for the red plasma beam to drop.',
               center,
-              'RED BARRIER! -1'
+              'RED BARRIER! -1 / -3s'
             );
             if (gateSystem.outcome) return gateSystem.outcome;
           } else if (!wasFlashing) {
+            if (b.type === 'amber' && typeof gateSystem.applyTimePenalty === 'function') {
+              gateSystem.applyTimePenalty(1.5);
+            }
             gateSystem.pushFeedback(
-              `${b.meta.label} active — time your dash during its open phase!`,
+              b.type === 'amber'
+                ? `${b.meta.label} rebound (-1.5s)! Time your dash during its open phase.`
+                : `${b.meta.label} active — time your dash during its open phase!`,
               'warn',
               center,
-              `${b.type.toUpperCase()} SEALED`
+              b.type === 'amber' ? 'AMBER -1.5s' : `${b.type.toUpperCase()} SEALED`
             );
           }
         }

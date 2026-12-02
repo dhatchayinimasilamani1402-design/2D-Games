@@ -32,6 +32,8 @@
       this.sound = new ns.SoundManager();
       this.water = new ns.WaterSystem(this.config, this.environment);
       this.gates = new ns.GateAndHazardSystem(this.config, this.environment, this.sound);
+      this.spores = new ns.SporeHazardSystem(this.config);
+      this.gates.spores = this.spores;
       this.barriers = new ns.BarrierSystem(this.config);
       this.scoring = new ns.ScoringSystem();
       this.tutorial = new ns.TutorialGuide();
@@ -39,6 +41,9 @@
 
       this.surgeAnnounced = false;
       this.pressureMultiplier = 1;
+      this.recoveriesLeft = 1;
+      this.safePos = { x: startPos.x, y: startPos.y };
+      this.safeRecordTimer = 0;
       this.vesselHudNodes = [];
       this.siphonHudNodes = [];
       this.completionAnim = this._createEmptyCompletionAnim();
@@ -82,6 +87,8 @@
       }
       this.environment.loadLevel(this.levelDef);
       this.gates.loadLevel(this.levelDef);
+      this.spores.loadLevel(this.levelDef);
+      this.gates.spores = this.spores;
       this.barriers.loadLevel(this.levelDef);
       this.water.reset(this.levelDef);
       this.scoring.reset(this.levelDef);
@@ -90,6 +97,9 @@
       this.runTime = 0;
       this.surgeAnnounced = false;
       this.pressureMultiplier = 1;
+      this.recoveriesLeft = 1;
+      this.safePos = { x: this.player.startX, y: this.player.startY };
+      this.safeRecordTimer = 0;
       this.timeRemaining = this.levelDef ? this.levelDef.timeLimit : 90;
       this.completionAnim = this._createEmptyCompletionAnim();
       this._rebuildVesselHUD();
@@ -237,7 +247,7 @@
       if (this.ui.menuObjective) {
         if (this.currentLevelId === 3) {
           this.ui.menuObjective.textContent =
-            'Level 3 Objective: Navigate Red, Amber & Cyan cycling barriers, match Vessel A (68%) & Vessel B (46%), and breach the Sporestorm Gate!';
+            'Level 3 Objective: Time Cyan/Amber/Red barriers to balance Vessels A (76%), C (62%) & B (34%), avoid moving & dead-end spores, and enter the Gate in Cyan Phase!';
         } else if (this.currentLevelId === 2) {
           this.ui.menuObjective.textContent =
             'Level 2 Objective: Balance Vessel A (72%) in Lane 1 & Vessel B (42%) in Lane 2 simultaneously, then breach both Emerald & Amber Gates within 12s!';
@@ -299,6 +309,9 @@
 
       this.ui.btnWinRestart.addEventListener('click', () => this.restartGame());
       this.ui.btnWinMenu.addEventListener('click', () => this.returnToMenu());
+      if (this.ui.btnLoseRecover) {
+        this.ui.btnLoseRecover.addEventListener('click', () => this.recoverFromFailure());
+      }
       this.ui.btnLoseRestart.addEventListener('click', () => this.restartGame());
       this.ui.btnLoseMenu.addEventListener('click', () => this.returnToMenu());
 
@@ -421,6 +434,34 @@
       this._updateHUD();
     }
 
+    /** Recover from collision/timeout failure back to last safe position once per run. */
+    recoverFromFailure() {
+      if (this.state !== this.config.STATES.LOST || this.recoveriesLeft <= 0) return;
+      this.recoveriesLeft -= 1;
+      this.player.x = this.safePos.x;
+      this.player.y = this.safePos.y;
+      this.player.vx = 0;
+      this.player.vy = 0;
+      this.player.trail = [];
+      this.gates.outcome = null;
+      this.gates.vitality = Math.max(2, Math.min(this.config.PLAYER.MAX_VITALITY, 2));
+      this.gates.invulnTimer = 1.6;
+      if (this.timeRemaining < 15) {
+        this.timeRemaining = 15;
+      }
+      this.scoring.liveScore = Math.max(0, this.scoring.liveScore - 150);
+      this.gates.pushFeedback(
+        'Recovered at last safe checkpoint! Stay clear of spore hazards.',
+        'info',
+        { x: this.player.x, y: this.player.y },
+        'RECOVERED!'
+      );
+      this.state = this.config.STATES.PLAYING;
+      this.lastTimestamp = performance.now();
+      this._syncUI();
+      this._updateHUD();
+    }
+
     returnToMenu() {
       this._loadCurrentLevel();
       this.state = this.config.STATES.MENU;
@@ -512,7 +553,8 @@
           parTime: this.levelDef?.parTime || 45,
           vessels: this.environment.vessels,
           tolerance: tol,
-          mistakes: this.gates.mistakes
+          mistakes: this.gates.mistakes,
+          timePenaltyTotal: this.gates.timePenaltyTotal
         });
 
         if (this.ui.winTitle) {
@@ -535,6 +577,7 @@
           if (breakdown.parBonus > 0) rows.push(['Fast-Clear Par Bonus', `+${breakdown.parBonus}`]);
           if (breakdown.flawlessBonus > 0) rows.push(['Flawless Run Bonus', `+${breakdown.flawlessBonus}`]);
           if (breakdown.mistakePenalty > 0) rows.push(['Mistake Penalty', `-${breakdown.mistakePenalty}`]);
+          if (breakdown.timingPenaltyScore > 0) rows.push([`Timing Penalty (-${breakdown.timePenaltyTotal.toFixed(1)}s)`, `-${breakdown.timingPenaltyScore}`]);
           rows.push(['Final Score', `${breakdown.totalScore} pts (Best: ${breakdown.bestScore})`]);
 
           this.ui.winBreakdown.innerHTML = rows
@@ -550,6 +593,10 @@
         const statsText = `Time: ${this.runTime.toFixed(1)}s · Score: ${this.scoring.liveScore} · Mistakes: ${this.gates.mistakes}`;
         this.ui.loseReason.textContent = outcome.reason;
         this.ui.loseStats.textContent = statsText;
+        if (this.ui.btnLoseRecover) {
+          this.ui.btnLoseRecover.style.display = this.recoveriesLeft > 0 ? '' : 'none';
+          this.ui.btnLoseRecover.textContent = `Recover Safe Point (${this.recoveriesLeft} left)`;
+        }
         if (this.ui.loseTip) {
           if (this.currentLevelId === 2 && this.gates.incorrectGateOpenings > 0) {
             this.ui.loseTip.textContent = 'Tip: Only enter a Gate after its lane vessel reaches its amber target line, then breach the 2nd Gate within 12s!';
@@ -721,8 +768,20 @@
           width: this.config.CANVAS_WIDTH,
           height: this.config.CANVAS_HEIGHT
         });
-        this.water.update(dt, this.player, this.input);
         this.barriers.update(dt);
+        this.spores.update(dt, this.player);
+        this.water.update(dt, this.player, this.input, this.barriers);
+
+        // Save safe recovery position periodically when clear of hazards
+        this.safeRecordTimer += dt;
+        if (this.safeRecordTimer >= 0.45) {
+          this.safeRecordTimer = 0;
+          const nearDanger = this.spores.hazards.some((h) => h.warningLevel > 0.25);
+          if (!nearDanger) {
+            this.safePos = { x: this.player.x, y: this.player.y };
+          }
+        }
+
         let outcome = this.gates.update(dt, this.player);
         if (!outcome) {
           outcome = this.barriers.resolveCollisions(this.player, this.gates);
@@ -730,6 +789,12 @@
           this.player.x = Math.max(margin, Math.min(this.config.CANVAS_WIDTH - margin, this.player.x));
           this.player.y = Math.max(margin, Math.min(this.config.CANVAS_HEIGHT - margin, this.player.y));
         }
+
+        const timePen = this.gates.consumePendingTimePenalty();
+        if (timePen > 0) {
+          this.timeRemaining = Math.max(0, this.timeRemaining - timePen);
+        }
+
         const tol = this.levelDef?.targetTolerance || this.config.WATER.TARGET_TOLERANCE;
         this.scoring.update(dt, this.environment.vessels, this.gates.gatesList, tol);
         if (!outcome && this.timeRemaining <= 0) {
@@ -762,6 +827,7 @@
         environment: this.environment,
         water: this.water,
         gates: this.gates,
+        spores: this.spores,
         barriers: this.barriers,
         input: this.input,
         tutorialPrompt,
@@ -824,6 +890,7 @@
       btnWinNext: document.getElementById('btn-win-next'),
       btnWinRestart: document.getElementById('btn-win-restart'),
       btnWinMenu: document.getElementById('btn-win-menu'),
+      btnLoseRecover: document.getElementById('btn-lose-recover'),
       btnLoseRestart: document.getElementById('btn-lose-restart'),
       btnLoseMenu: document.getElementById('btn-lose-menu')
     };

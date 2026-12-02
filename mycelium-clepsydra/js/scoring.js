@@ -100,7 +100,7 @@
     /**
      * Compute final score breakdown upon level win, including time & accuracy bonuses.
      */
-    finalizeWin({ levelId, runTime, timeRemaining, parTime, vessels, tolerance, mistakes }) {
+    finalizeWin({ levelId, runTime, timeRemaining, parTime, vessels, tolerance, mistakes, timePenaltyTotal = 0 }) {
       const baseAndMatch = Math.round(this.accuracyPoints + this.matchBonuses + this.gateBonuses);
 
       // Final vessel precision reward (0..400 pts)
@@ -119,13 +119,14 @@
       const timeBonus = Math.round(Math.max(0, timeRemaining) * 15);
       const parBonus = parTime && runTime <= parTime ? 500 : 0;
 
-      // Clean run vs mistake deduction
-      const flawlessBonus = mistakes === 0 ? 200 : 0;
+      // Clean run vs mistake & timing penalty deductions
+      const flawlessBonus = mistakes === 0 && timePenaltyTotal === 0 ? 200 : 0;
       const mistakePenalty = mistakes * 75;
+      const timingPenaltyScore = Math.round(timePenaltyTotal * 12);
 
       const totalScore = Math.max(
         0,
-        baseAndMatch + precisionBonus + timeBonus + parBonus + flawlessBonus - mistakePenalty
+        baseAndMatch + precisionBonus + timeBonus + parBonus + flawlessBonus - mistakePenalty - timingPenaltyScore
       );
 
       const prev = this.records[levelId] || { bestScore: 0, bestTime: null };
@@ -146,6 +147,8 @@
         parBonus,
         flawlessBonus,
         mistakePenalty,
+        timingPenaltyScore,
+        timePenaltyTotal,
         totalScore,
         runTime,
         bestScore: this.records[levelId].bestScore,
