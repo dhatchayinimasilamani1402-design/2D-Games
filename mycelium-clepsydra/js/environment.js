@@ -21,6 +21,7 @@
       this.bgSilhouettes = this._createBackgroundSilhouettes();
       this.roots = this._createFungalRoots();
       this.mushrooms = this._createGlowingMushrooms();
+      this.giantMushrooms = this._createGiantMushrooms();
       this.particles = this._createParticles(60);
       this.bgFronds = this._createAnimatedFronds();
       this.bgPolyps = this._createAnimatedPolyps();
@@ -100,6 +101,16 @@
         { x: 572, y: 126, r: 9, phase: 0.7, lane: 'right' },
         { x: 916, y: 118, r: 10, phase: 1.9, lane: 'right' },
         { x: 914, y: 390, r: 11, phase: 2.8, lane: 'right' }
+      ];
+    }
+
+    _createGiantMushrooms() {
+      const c = this.config.COLORS;
+      return [
+        { x: 54, y: 554, h: 196, capR: 72, tilt: 0.06, color: c.MUSHROOM_AMBER, phase: 0.3 },
+        { x: 105, y: 556, h: 132, capR: 48, tilt: 0.12, color: c.MUSHROOM_CYAN, phase: 1.6 },
+        { x: 855, y: 556, h: 138, capR: 50, tilt: -0.12, color: c.MUSHROOM_VIOLET, phase: 2.1 },
+        { x: 906, y: 554, h: 202, capR: 74, tilt: -0.06, color: c.MUSHROOM_AMBER, phase: 0.9 }
       ];
     }
 

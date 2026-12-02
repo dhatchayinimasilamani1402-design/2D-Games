@@ -48,6 +48,7 @@
       this.vesselHudNodes = [];
       this.siphonHudNodes = [];
       this._hudCache = {};
+      this.introAnim = this._createEmptyIntroAnim();
       this.completionAnim = this._createEmptyCompletionAnim();
 
       this._loop = this._loop.bind(this);
@@ -55,6 +56,22 @@
       this._bindUI();
       this._bindInputActions();
       this._syncUI();
+    }
+
+    _createEmptyIntroAnim() {
+      return {
+        active: false,
+        elapsed: 0,
+        progress: 0,
+        x: 480,
+        y: 162,
+        startY: -24,
+        endY: 162,
+        rings: [],
+        ringTimer: 0,
+        title: '',
+        subtitle: ''
+      };
     }
 
     _createEmptyCompletionAnim() {
@@ -105,6 +122,7 @@
       this.safeRecordTimer = 0;
       this._hudCache = {};
       this.timeRemaining = this.levelDef ? this.levelDef.timeLimit : 90;
+      this.introAnim = this._createEmptyIntroAnim();
       this.completionAnim = this._createEmptyCompletionAnim();
       this._rebuildVesselHUD();
       this._rebuildSiphonHUD();
@@ -239,6 +257,9 @@
       if (this.ui.btnSelectL4) {
         this.ui.btnSelectL4.classList.toggle('active', this.currentLevelId === 4);
       }
+      if (this.ui.btnSelectL5) {
+        this.ui.btnSelectL5.classList.toggle('active', this.currentLevelId === 5);
+      }
       if (this.ui.btnStart) {
         this.ui.btnStart.textContent = `Start Level ${this.currentLevelId}`;
       }
@@ -252,8 +273,12 @@
       this._syncLevelRecordMeta(2, this.ui.chipMetaL2);
       this._syncLevelRecordMeta(3, this.ui.chipMetaL3);
       this._syncLevelRecordMeta(4, this.ui.chipMetaL4);
+      this._syncLevelRecordMeta(5, this.ui.chipMetaL5);
       if (this.ui.menuObjective) {
-        if (this.currentLevelId === 4) {
+        if (this.currentLevelId === 5) {
+          this.ui.menuObjective.textContent =
+            'Level 5 Objective: Awaken the 4 Ancient Clepsydras (70%, 46%, 60%, 76%) across the giant fungal temple and enter the Grand Clepsydra Gate!';
+        } else if (this.currentLevelId === 4) {
           this.ui.menuObjective.textContent =
             'Level 4 Objective: Redirect water across 4 Vessels (A 68%, B 44%, C 58%, D 74%), dodge barrier combos, and breach 1:West → 2:East → 3:Abyssal Nexus in sequence!';
         } else if (this.currentLevelId === 3) {
@@ -311,6 +336,9 @@
       if (this.ui.btnSelectL4) {
         this.ui.btnSelectL4.addEventListener('click', () => this.selectLevel(4));
       }
+      if (this.ui.btnSelectL5) {
+        this.ui.btnSelectL5.addEventListener('click', () => this.selectLevel(5));
+      }
       if (this.ui.btnWinNext) {
         this.ui.btnWinNext.addEventListener('click', () => {
           const nextId = this.currentLevelId + 1;
@@ -343,6 +371,8 @@
       this.input.on('start', () => {
         if (this.state === this.config.STATES.MENU) {
           this.startGame();
+        } else if (this.state === this.config.STATES.INTRO) {
+          this._finishIntroAnimation();
         }
       });
       this.input.on('pause', () => {
@@ -365,6 +395,8 @@
       this.input.on('space', () => {
         if (this.state === this.config.STATES.MENU) {
           this.startGame();
+        } else if (this.state === this.config.STATES.INTRO) {
+          this._finishIntroAnimation();
         } else if (this.state === this.config.STATES.PLAYING) {
           this.water.toggleSiphon();
           this.tutorial.notifyPlayerAction();
@@ -403,6 +435,11 @@
       });
       this.input.on('pointerClick', ({ x, y }) => {
         this.sound.unlock();
+        if (this.state === this.config.STATES.INTRO) {
+          this.input.suppressSteer();
+          this._finishIntroAnimation();
+          return;
+        }
         if (this.state === this.config.STATES.PLAYING) {
           const consumed = this.water.handlePointerClick(x, y);
           if (consumed) {
@@ -440,7 +477,71 @@
 
     startGame() {
       this._loadCurrentLevel();
+      this.lastTimestamp = performance.now();
+      if (this.levelDef?.hasIntro) {
+        this._startIntroAnimation();
+      } else {
+        this.state = this.config.STATES.PLAYING;
+      }
+      this._syncUI();
+      this._updateHUD();
+    }
+
+    _startIntroAnimation() {
+      this.state = this.config.STATES.INTRO;
+      this.player.x = this.player.startX;
+      this.player.y = -24;
+      this.player.angle = Math.PI * 0.5;
+      this.introAnim = {
+        active: true,
+        elapsed: 0,
+        progress: 0,
+        x: this.player.startX,
+        y: this.player.startY,
+        startY: -24,
+        endY: this.player.startY,
+        rings: [{ r: 18, alpha: 0.9 }],
+        ringTimer: 0,
+        title: `LEVEL ${this.currentLevelId} · ${this.levelDef.name.toUpperCase()}`,
+        subtitle: this.levelDef.subtitle || 'Final Championship'
+      };
+      this.sound.playGateOpen();
+    }
+
+    _updateIntroAnimation(dt) {
+      const anim = this.introAnim;
+      anim.elapsed += dt;
+      anim.progress = Math.min(1, anim.elapsed / this.config.INTRO_DURATION);
+
+      const ease = 1 - Math.pow(1 - anim.progress, 3);
+      this.player.x = anim.x;
+      this.player.y = anim.startY + (anim.endY - anim.startY) * ease;
+      this.player.pulsePhase += dt * 6;
+
+      anim.ringTimer += dt;
+      if (anim.ringTimer >= 0.42) {
+        anim.ringTimer = 0;
+        anim.rings.push({ r: 14, alpha: 0.85 });
+      }
+      for (let i = anim.rings.length - 1; i >= 0; i--) {
+        anim.rings[i].r += 140 * dt;
+        anim.rings[i].alpha -= 0.75 * dt;
+        if (anim.rings[i].alpha <= 0) anim.rings.splice(i, 1);
+      }
+
+      if (anim.progress >= 1) {
+        this._finishIntroAnimation();
+      }
+    }
+
+    _finishIntroAnimation() {
+      this.introAnim.active = false;
+      this.player.x = this.player.startX;
+      this.player.y = this.player.startY;
+      this.player.vx = 0;
+      this.player.vy = 0;
       this.state = this.config.STATES.PLAYING;
+      this.lastTimestamp = performance.now();
       this._syncUI();
       this._updateHUD();
     }
@@ -467,10 +568,7 @@
     }
 
     restartGame() {
-      this._loadCurrentLevel();
-      this.state = this.config.STATES.PLAYING;
-      this._syncUI();
-      this._updateHUD();
+      this.startGame();
     }
 
     /** Recover from collision/timeout failure back to last safe position once per run. */
@@ -908,6 +1006,8 @@
             this._finishRun(outcome);
           }
         }
+      } else if (this.state === this.config.STATES.INTRO) {
+        this._updateIntroAnimation(dt);
       } else if (this.state === this.config.STATES.COMPLETING) {
         this._updateCompletionAnimation(dt);
       }
@@ -926,6 +1026,7 @@
         barriers: this.barriers,
         input: this.input,
         tutorialPrompt,
+        introAnim: this.introAnim,
         completionAnim: this.completionAnim,
         pressureMultiplier: this.pressureMultiplier,
         state: this.state
@@ -974,10 +1075,12 @@
       chipMetaL2: document.getElementById('chip-meta-l2'),
       chipMetaL3: document.getElementById('chip-meta-l3'),
       chipMetaL4: document.getElementById('chip-meta-l4'),
+      chipMetaL5: document.getElementById('chip-meta-l5'),
       btnSelectL1: document.getElementById('btn-select-l1'),
       btnSelectL2: document.getElementById('btn-select-l2'),
       btnSelectL3: document.getElementById('btn-select-l3'),
       btnSelectL4: document.getElementById('btn-select-l4'),
+      btnSelectL5: document.getElementById('btn-select-l5'),
       btnStart: document.getElementById('btn-start'),
       btnSound: document.getElementById('btn-sound'),
       btnPause: document.getElementById('btn-pause'),

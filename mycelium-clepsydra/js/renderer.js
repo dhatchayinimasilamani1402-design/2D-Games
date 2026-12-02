@@ -24,9 +24,11 @@
       const env = state.environment;
 
       this._drawCavernBackdrop(ctx, env);
+      this._drawTempleAtmosphere(ctx, env);
       this._drawAnimatedFronds(ctx, env);
       this._drawAnimatedPolyps(ctx, env);
       this._drawBackgroundSilhouettes(ctx, env);
+      this._drawGiantMushrooms(ctx, env);
       this._drawDeadEndZones(ctx, env, state.spores);
       this._drawCollapsingPaths(ctx, env, state.pathways);
       this._drawFungalRoots(ctx, env);
@@ -54,6 +56,7 @@
       this._drawColorPhaseIndicator(ctx, env, state.gates);
       this._drawTutorialTarget(ctx, state.tutorialPrompt, env.elapsed);
       this._drawCompletionFX(ctx, state.completionAnim);
+      this._drawCinematicIntro(ctx, env, state.introAnim);
       this._drawPopups(ctx, state.gates.popups);
       this._drawScreenFlash(ctx, state.gates.screenFlash);
     }
@@ -73,6 +76,10 @@
         grad.addColorStop(0, '#02040b');
         grad.addColorStop(0.5, '#071226');
         grad.addColorStop(1, '#0d1b31');
+      } else if (env.bgTheme === 'ancient_temple') {
+        grad.addColorStop(0, '#05040b');
+        grad.addColorStop(0.45, '#0d1122');
+        grad.addColorStop(1, '#1c1526');
       } else {
         grad.addColorStop(0, config.COLORS.BG_TOP);
         grad.addColorStop(0.55, config.COLORS.BG_MID);
@@ -99,11 +106,17 @@
                 { x: 480, y: 290, r: 270, color: 'rgba(59, 244, 213, 0.09)' },
                 { x: 820, y: 220, r: 220, color: 'rgba(192, 132, 252, 0.09)' }
               ]
-            : [
-                { x: 185, y: 155, r: 170, color: 'rgba(59, 244, 213, 0.08)' },
-                { x: 480, y: 310, r: 220, color: 'rgba(107, 229, 255, 0.07)' },
-                { x: 775, y: 155, r: 170, color: 'rgba(167, 139, 250, 0.08)' }
-              ]));
+            : (env.bgTheme === 'ancient_temple'
+              ? [
+                  { x: 480, y: 260, r: 300, color: 'rgba(255, 190, 77, 0.09)' },
+                  { x: 180, y: 220, r: 220, color: 'rgba(59, 244, 213, 0.08)' },
+                  { x: 780, y: 220, r: 220, color: 'rgba(167, 139, 250, 0.09)' }
+                ]
+              : [
+                  { x: 185, y: 155, r: 170, color: 'rgba(59, 244, 213, 0.08)' },
+                  { x: 480, y: 310, r: 220, color: 'rgba(107, 229, 255, 0.07)' },
+                  { x: 775, y: 155, r: 170, color: 'rgba(167, 139, 250, 0.08)' }
+                ])));
       for (const pool of pools) {
         const pulse = 1 + 0.06 * Math.sin(env.elapsed * 1.4);
         const radGrad = ctx.createRadialGradient(pool.x, pool.y, 10, pool.x, pool.y, pool.r * pulse);
@@ -124,6 +137,104 @@
         ctx.fillStyle = 'rgba(167, 255, 240, 0.45)';
         ctx.fillText('⇄ CROSSOVER', 480, 48);
         ctx.fillText('⇄ CROSSOVER', 480, 424);
+        ctx.restore();
+      }
+    }
+
+    _drawTempleAtmosphere(ctx, env) {
+      if (env.bgTheme !== 'ancient_temple') return;
+      const w = this.width;
+      const h = this.height;
+      ctx.save();
+
+      // Sacred slanting temple light shafts
+      const shafts = [
+        { topX: 260, botX: 170, width: 95, alpha: 0.045 },
+        { topX: 480, botX: 480, width: 130, alpha: 0.06 },
+        { topX: 700, botX: 790, width: 95, alpha: 0.045 }
+      ];
+      for (const s of shafts) {
+        const pulse = 0.8 + 0.2 * Math.sin(env.elapsed * 1.4 + s.topX * 0.01);
+        const grad = ctx.createLinearGradient(s.topX, 16, s.botX, h - 50);
+        grad.addColorStop(0, `rgba(255, 215, 130, ${(s.alpha * pulse).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(255, 215, 130, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(s.topX - s.width * 0.35, 16);
+        ctx.lineTo(s.topX + s.width * 0.35, 16);
+        ctx.lineTo(s.botX + s.width * 0.85, h - 46);
+        ctx.lineTo(s.botX - s.width * 0.85, h - 46);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Ancient rotating Clepsydra sanctum rune rings in background center
+      const cx = w * 0.5;
+      const cy = 290;
+      ctx.strokeStyle = 'rgba(255, 190, 77, 0.14)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 148, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(env.elapsed * 0.12);
+      ctx.setLineDash([12, 10]);
+      ctx.strokeStyle = 'rgba(59, 244, 213, 0.16)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 122, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    _drawGiantMushrooms(ctx, env) {
+      if (env.bgTheme !== 'ancient_temple' || !env.giantMushrooms) return;
+      for (const m of env.giantMushrooms) {
+        const pulse = 0.82 + 0.18 * Math.sin(env.elapsed * 1.6 + m.phase);
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        ctx.rotate(m.tilt);
+
+        // Fluted temple mushroom stalk
+        ctx.strokeStyle = 'rgba(216, 198, 172, 0.32)';
+        ctx.lineWidth = Math.max(8, m.capR * 0.24);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(m.capR * 0.18, -m.h * 0.52, 0, -m.h);
+        ctx.stroke();
+
+        // Radiant under-gill aura
+        ctx.fillStyle = m.color;
+        ctx.globalAlpha = 0.22 * pulse;
+        ctx.beginPath();
+        ctx.ellipse(0, -m.h + 4, m.capR * 0.92, m.capR * 0.26, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Giant glowing cap
+        ctx.globalAlpha = 0.54 * pulse;
+        ctx.shadowColor = m.color;
+        ctx.shadowBlur = 24;
+        ctx.fillStyle = m.color;
+        ctx.beginPath();
+        ctx.arc(0, -m.h, m.capR, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Ancient glowing runes/spots on cap
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 0.55 * pulse;
+        ctx.fillStyle = '#fffbeb';
+        ctx.beginPath();
+        ctx.arc(-m.capR * 0.4, -m.h - m.capR * 0.34, m.capR * 0.08, 0, Math.PI * 2);
+        ctx.arc(0, -m.h - m.capR * 0.55, m.capR * 0.09, 0, Math.PI * 2);
+        ctx.arc(m.capR * 0.42, -m.capR * 0.28 - m.h, m.capR * 0.07, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.restore();
       }
     }
@@ -181,6 +292,11 @@
           ctx.fillStyle = '#0e1b2d';
           ctx.strokeStyle = 'rgba(59, 244, 213, 0.45)';
           ctx.shadowColor = 'rgba(59, 244, 213, 0.35)';
+          ctx.shadowBlur = 12;
+        } else if (w.style === 'temple') {
+          ctx.fillStyle = '#1c1826';
+          ctx.strokeStyle = 'rgba(255, 190, 77, 0.62)';
+          ctx.shadowColor = 'rgba(255, 190, 77, 0.35)';
           ctx.shadowBlur = 12;
         } else if (w.style === 'pillar') {
           ctx.fillStyle = '#1b1429';
@@ -953,12 +1069,30 @@
         ctx.stroke();
         ctx.restore();
 
-        // Vessel outer rim
-        ctx.strokeStyle = v.matched ? this.config.COLORS.MATCHED_GLOW : this.config.COLORS.VESSEL_RIM;
-        ctx.lineWidth = v.matched ? 2.8 : 2.2;
-        ctx.shadowColor = v.matched ? this.config.COLORS.MATCHED_GLOW : this.config.COLORS.WATER_TOP;
+        // Vessel outer rim (golden bronze-cyan trim for ancient clepsydra vessels)
+        const isClepsydra = v.style === 'clepsydra';
+        ctx.strokeStyle = v.matched
+          ? this.config.COLORS.MATCHED_GLOW
+          : (isClepsydra ? '#fbbf24' : this.config.COLORS.VESSEL_RIM);
+        ctx.lineWidth = v.matched ? 2.8 : (isClepsydra ? 2.6 : 2.2);
+        ctx.shadowColor = v.matched
+          ? this.config.COLORS.MATCHED_GLOW
+          : (isClepsydra ? '#ffbe4d' : this.config.COLORS.WATER_TOP);
         ctx.shadowBlur = v.matched ? 18 : 10;
         ctx.stroke();
+
+        if (isClepsydra) {
+          // Ancient ornamental golden collar bands top & bottom
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = 'rgba(255, 215, 130, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(left - 4, top + 6);
+          ctx.lineTo(left + v.width + 4, top + 6);
+          ctx.moveTo(left - 4, top + v.height - 6);
+          ctx.lineTo(left + v.width + 4, top + v.height - 6);
+          ctx.stroke();
+        }
 
         // Tolerance band & dashed target line
         const tol = env.levelDef?.targetTolerance || this.config.WATER.TARGET_TOLERANCE;
@@ -1295,6 +1429,46 @@
         ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
+    }
+
+    _drawCinematicIntro(ctx, env, introAnim) {
+      if (!introAnim || !introAnim.active) return;
+
+      const p = introAnim.progress;
+      const fade = p < 0.2 ? p / 0.2 : (p > 0.78 ? (1 - p) / 0.22 : 1);
+
+      ctx.save();
+      // Expanding golden entrance sanctum rings
+      for (const ring of introAnim.rings) {
+        ctx.strokeStyle = `rgba(255, 190, 77, ${(ring.alpha * 0.75).toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(introAnim.x, introAnim.y, ring.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Translucent cinematic title banner
+      ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+      const bw = 460;
+      const bh = 74;
+      const bx = this.width * 0.5 - bw * 0.5;
+      const by = 228;
+      this._roundRectPath(ctx, bx, by, bw, bh, 16);
+      ctx.fillStyle = 'rgba(8, 10, 20, 0.86)';
+      ctx.strokeStyle = 'rgba(255, 190, 77, 0.68)';
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = '800 18px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#fde68a';
+      ctx.fillText(introAnim.title || 'THE ANCIENT CLEPSYDRA', this.width * 0.5, by + 30);
+
+      ctx.font = '600 12px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#a7fff0';
+      ctx.fillText(introAnim.subtitle || 'Final Championship — Awaken the Sacred Vessels', this.width * 0.5, by + 54);
       ctx.restore();
     }
 

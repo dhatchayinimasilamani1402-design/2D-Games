@@ -1,5 +1,5 @@
 /**
- * Interactive tutorial & live level objective guide for Level 1 and Level 2.
+ * Interactive tutorial & live level objective guide for Levels 1–5.
  */
 (function (ns) {
   'use strict';
@@ -37,14 +37,13 @@
         this._updateLevel2(state);
         return;
       }
-      if (this.levelId === 3) {
+      if (this.levelId === 3 || this.levelId === 5) {
         this.step = state.gates.gate.open ? 1 : 0;
         return;
       }
       if (this.levelId === 4) {
         const gates = state.gates.gatesList || [];
-        const breachedCount = gates.filter((g) => g.breached).length;
-        this.step = breachedCount;
+        this.step = gates.filter((g) => g.breached).length;
         return;
       }
 
@@ -127,7 +126,6 @@
             target: null
           };
         }
-
         if (breachedCount === 2 && nextGate) {
           return {
             stepLabel: 'OBJ 3 / 3',
@@ -146,6 +144,21 @@
           stepLabel: 'OBJ 1 / 3',
           text: 'Balance Vessels A (68%) & B (44%) via Siphons (Z/X, C/V, B/N) & Diverter Valves (Click/F) to open [1] West Seal!',
           target: nextGate && nextGate.open ? { x: nextGate.x, y: nextGate.y, r: 52, label: 'BREACH WEST' } : null
+        };
+      }
+      if (this.levelId === 5) {
+        const gate = gatesOrGate.gate || gatesOrGate;
+        if (gate.open) {
+          return {
+            stepLabel: 'OBJ 2 / 2',
+            text: 'All 4 Ancient Clepsydras awakened! Enter the Grand Clepsydra Gate to claim the Championship!',
+            target: { x: gate.x, y: gate.y, r: 60, label: 'ENTER TEMPLE GATE' }
+          };
+        }
+        return {
+          stepLabel: 'OBJ 1 / 2',
+          text: 'Balance Clepsydras I (70%), II (46%), III (60%) & IV (76%) across the temple hyphae using Siphons (Z/X, C/V, B/N) & Altar Valves (Click/F)!',
+          target: null
         };
       }
 

@@ -9,12 +9,14 @@ window.HyphaeRush.CONFIG = {
   MAX_DT: 0.05,
   STATES: {
     MENU: 'menu',
+    INTRO: 'intro',
     PLAYING: 'playing',
     PAUSED: 'paused',
     COMPLETING: 'completing',
     WON: 'won',
     LOST: 'lost'
   },
+  INTRO_DURATION: 1.85,
   COMPLETION_DURATION: 1.45,
   PLAYER: {
     RADIUS: 14,
