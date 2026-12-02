@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hyphae Rush: The Underground Race</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <div id="canvas-wrapper">
+      <canvas id="game-canvas" width="960" height="600" aria-label="Hyphae Rush Game Canvas"></canvas>
+
+      <!-- Minimal HUD Overlay -->
+      <div id="hud" class="overlay hidden" aria-live="polite">
+        <div class="hud-top">
+          <div class="hud-pill">
+            <span class="hud-label">LEVEL 1</span>
+            <span id="hud-phase" class="hud-value">Fungal Awakening (Phase 1)</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">SPEED</span>
+            <span id="hud-speed" class="hud-value">0 px/s</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">INPUT</span>
+            <span id="hud-input" class="hud-value">Idle</span>
+          </div>
+        </div>
+        <div class="hud-bottom">
+          <button id="btn-pause" class="hud-btn" type="button" title="Pause (Esc / P)">Pause</button>
+          <button id="btn-restart" class="hud-btn" type="button" title="Restart (R)">Restart</button>
+        </div>
+      </div>
+
+      <!-- Main Menu Overlay -->
+      <div id="menu-overlay" class="overlay modal-backdrop">
+        <div class="modal-card">
+          <div class="badge">LEVEL 1 · PHASE 1 SETUP</div>
+          <h1 class="game-title">Hyphae Rush</h1>
+          <p class="game-subtitle">The Underground Race</p>
+          <p class="menu-desc">
+            Enter the mysterious underground fungal forest. Control the bioluminescent spore-runner with
+            <strong>WASD / Arrow Keys</strong> or <strong>Mouse Click &amp; Hold</strong>.
+            Press <strong>P / Esc</strong> to pause or <strong>R</strong> to restart.
+          </p>
+          <div class="menu-actions">
+            <button id="btn-start" class="primary-btn" type="button">Start Fungal Awakening</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-overlay" class="overlay modal-backdrop hidden">
+        <div class="modal-card compact">
+          <h2 class="modal-title">Race Paused</h2>
+          <p class="menu-desc">Subterranean flow suspended.</p>
+          <div class="menu-actions">
+            <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+            <button id="btn-menu" class="secondary-btn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modular Engine & Main Game Script -->
+  <script defer src="js/config.js"></script>
+  <script defer src="js/input.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="game.js"></script>
+</body>
+</html>
