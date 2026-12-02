@@ -1,5 +1,5 @@
 /**
- * Interactive first-time player tutorial guide for Level 1 (Fungal Awakening).
+ * Interactive tutorial & live level objective guide for Level 1 and Level 2.
  */
 (function (ns) {
   'use strict';
@@ -7,17 +7,19 @@
   class TutorialGuide {
     constructor() {
       this.dismissed = false;
-      this.reset();
+      this.levelId = 1;
+      this.reset(1);
     }
 
-    /** Reset tutorial progress to Step 1 on level start/restart. */
-    reset() {
+    /** Reset guide progress for the given level id. */
+    reset(levelId = 1) {
+      this.levelId = levelId;
       this.step = 0;
       this.hasMovedOrAdjusted = false;
       this.pulse = 0;
     }
 
-    /** Toggle tutorial banner visibility without affecting gameplay. */
+    /** Toggle banner visibility without affecting gameplay. */
     setDismissed(dismissed) {
       this.dismissed = Boolean(dismissed);
     }
@@ -30,6 +32,11 @@
     /** Advance step based on live gameplay state. */
     update(dt, state) {
       this.pulse += dt * 3.5;
+
+      if (this.levelId === 2) {
+        this._updateLevel2(state);
+        return;
+      }
 
       const vA = state.environment.vessels[0];
       const vB = state.environment.vessels[1];
@@ -47,15 +54,35 @@
         this.step = 3;
       }
       if (this.step === 3 && !gateOpen && !(vA && vA.matched && vB && vB.matched)) {
-        // Gate sealed again because water drifted — remind player to re-balance
         this.step = 2;
       }
     }
 
+    _updateLevel2(state) {
+      const gates = state.gates.gatesList || [];
+      const gL = gates[0];
+      const gR = gates[1];
+      const anyBreached = gates.some((g) => g.breached);
+      const anyOpen = gates.some((g) => g.open && !g.breached);
+
+      if (anyBreached) {
+        this.step = 2;
+      } else if (anyOpen && gL && gR) {
+        this.step = 1;
+      } else {
+        this.step = 0;
+      }
+    }
+
     /** Return current step prompt and optional canvas highlight target. */
-    getCurrentPrompt(environment, gate) {
+    getCurrentPrompt(environment, gatesOrGate) {
       if (this.dismissed) return null;
 
+      if (this.levelId === 2) {
+        return this._getLevel2Prompt(environment, gatesOrGate);
+      }
+
+      const gate = gatesOrGate.gate || gatesOrGate;
       const sW = environment.siphons[0];
       const sE = environment.siphons[1];
       const vA = environment.vessels[0];
@@ -88,6 +115,38 @@
             target: gate ? { x: gate.x, y: gate.y, r: 60, label: 'ENTER NOW!' } : null
           };
       }
+    }
+
+    _getLevel2Prompt(environment, gateSystem) {
+      const gates = gateSystem.gatesList || [];
+      const gL = gates[0];
+      const gR = gates[1];
+      const vA = environment.vessels[0];
+      const vB = environment.vessels[1];
+
+      if (gateSystem.syncActive) {
+        const remGate = gates.find((g) => !g.breached);
+        return {
+          stepLabel: 'SYNC ACTIVE',
+          text: `Match ${remGate?.shortLabel === 'L' ? 'Vessel A (72%)' : 'Vessel B (42%)'} & breach ${remGate?.label || 'the 2nd Gate'} within ${gateSystem.syncTimer.toFixed(1)}s!`,
+          target: remGate && remGate.open ? { x: remGate.x, y: remGate.y, r: 54, label: 'BREACH NOW!' } : null
+        };
+      }
+
+      if ((gL && gL.open) || (gR && gR.open)) {
+        const openGate = gL && gL.open ? gL : gR;
+        return {
+          stepLabel: 'OBJ 2 / 3',
+          text: `${openGate.label} is OPEN! Enter it to start the 12s Dual-Gate Sync timer — keep the other vessel balancing via Z/X or C/V!`,
+          target: { x: openGate.x, y: openGate.y, r: 54, label: 'ENTER OPEN GATE' }
+        };
+      }
+
+      return {
+        stepLabel: 'OBJ 1 / 3',
+        text: `Dual Control: Raise Siphon L (Z/X) for Vessel A (${Math.round(vA.target * 100)}%) & lower Siphon R (C/V) for Vessel B (${Math.round(vB.target * 100)}%).`,
+        target: null
+      };
     }
   }
 

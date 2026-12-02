@@ -83,7 +83,7 @@
       this.water.reset(this.levelDef);
       this.scoring.reset(this.levelDef);
       this.player.reset();
-      this.tutorial.reset();
+      this.tutorial.reset(this.currentLevelId);
       this.runTime = 0;
       this.surgeAnnounced = false;
       this.pressureMultiplier = 1;
@@ -221,6 +221,11 @@
       }
       this._syncLevelRecordMeta(1, this.ui.chipMetaL1);
       this._syncLevelRecordMeta(2, this.ui.chipMetaL2);
+      if (this.ui.menuObjective) {
+        this.ui.menuObjective.textContent = this.currentLevelId === 2
+          ? 'Level 2 Objective: Balance Vessel A (72%) in Lane 1 & Vessel B (42%) in Lane 2 simultaneously, then breach both Emerald & Amber Gates within 12s!'
+          : 'Level 1 Objective: Learn water-drip siphon flow to match Vessel A (65%) & Vessel B (50%), then enter the Mycelial Gate before time runs out!';
+      }
     }
 
     _syncLevelRecordMeta(levelId, el) {
@@ -266,10 +271,8 @@
         this._updateHUD();
       });
       this.ui.btnTips.addEventListener('click', () => {
-        if (this.currentLevelId === 1) {
-          this.tutorial.setDismissed(!this.tutorial.dismissed);
-          this._updateHUD();
-        }
+        this.tutorial.setDismissed(!this.tutorial.dismissed);
+        this._updateHUD();
       });
     }
 
@@ -507,6 +510,17 @@
         const statsText = `Time: ${this.runTime.toFixed(1)}s · Score: ${this.scoring.liveScore} · Mistakes: ${this.gates.mistakes}`;
         this.ui.loseReason.textContent = outcome.reason;
         this.ui.loseStats.textContent = statsText;
+        if (this.ui.loseTip) {
+          if (this.currentLevelId === 2 && this.gates.incorrectGateOpenings > 0) {
+            this.ui.loseTip.textContent = 'Tip: Only enter a Gate after its lane vessel reaches its amber target line, then breach the 2nd Gate within 12s!';
+          } else if (this.timeRemaining <= 0) {
+            this.ui.loseTip.textContent = this.currentLevelId === 2
+              ? 'Tip: Hold X / Z (Siphon L) and C / V (Siphon R) simultaneously to balance both lanes faster!'
+              : 'Tip: Hold E / Q near a siphon or click + / − to adjust flow faster.';
+          } else {
+            this.ui.loseTip.textContent = 'Tip: Steer cleanly around pulsing crimson Dormant Spore Dead-Ends.';
+          }
+        }
       }
       this._syncUI();
     }
@@ -519,7 +533,8 @@
       this.ui.loseOverlay.classList.toggle('hidden', this.state !== S.LOST);
       this.ui.hud.classList.toggle('hidden', this.state === S.MENU);
       if (this.ui.btnTips) {
-        this.ui.btnTips.style.display = this.currentLevelId === 1 ? '' : 'none';
+        this.ui.btnTips.style.display = '';
+        this.ui.btnTips.textContent = this.currentLevelId === 2 ? 'Goals' : 'Tips';
       }
     }
 
@@ -578,8 +593,8 @@
         this.ui.hudGate.classList.remove('danger');
       }
 
-      const showTut = this.currentLevelId === 1 && this.state === this.config.STATES.PLAYING;
-      const prompt = showTut ? this.tutorial.getCurrentPrompt(this.environment, this.gates.gate) : null;
+      const showTut = this.state === this.config.STATES.PLAYING;
+      const prompt = showTut ? this.tutorial.getCurrentPrompt(this.environment, this.gates) : null;
       this.ui.hudTutorial.classList.toggle('hidden', !prompt);
       if (prompt) {
         this.ui.tutorialStep.textContent = prompt.stepLabel;
@@ -653,13 +668,11 @@
         if (!outcome && this.timeRemaining <= 0) {
           outcome = this.gates.triggerTimeOut();
         }
-        if (this.currentLevelId === 1) {
-          this.tutorial.update(dt, {
-            player: this.player,
-            environment: this.environment,
-            gates: this.gates
-          });
-        }
+        this.tutorial.update(dt, {
+          player: this.player,
+          environment: this.environment,
+          gates: this.gates
+        });
         this._updateHUD();
 
         if (outcome) {
@@ -673,8 +686,8 @@
         this._updateCompletionAnimation(dt);
       }
 
-      const tutorialPrompt = (this.currentLevelId === 1 && this.state === this.config.STATES.PLAYING)
-        ? this.tutorial.getCurrentPrompt(this.environment, this.gates.gate)
+      const tutorialPrompt = this.state === this.config.STATES.PLAYING
+        ? this.tutorial.getCurrentPrompt(this.environment, this.gates)
         : null;
 
       this.renderer.render({
@@ -723,6 +736,8 @@
       winBreakdown: document.getElementById('win-breakdown'),
       loseReason: document.getElementById('lose-reason'),
       loseStats: document.getElementById('lose-stats'),
+      loseTip: document.getElementById('lose-tip'),
+      menuObjective: document.getElementById('menu-objective'),
       chipMetaL1: document.getElementById('chip-meta-l1'),
       chipMetaL2: document.getElementById('chip-meta-l2'),
       btnSelectL1: document.getElementById('btn-select-l1'),

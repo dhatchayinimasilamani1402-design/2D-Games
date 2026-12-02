@@ -318,6 +318,11 @@
         );
       }
 
+      // Keep player inside cavern walls after obstacle pushout
+      const margin = player.radius + 18;
+      player.x = Math.max(margin, Math.min(this.config.CANVAS_WIDTH - margin, player.x));
+      player.y = Math.max(margin, Math.min(this.config.CANVAS_HEIGHT - margin, player.y));
+
       // 6. Collision with Dormant Spore Dead-Ends
       for (const spore of this.deadEnds) {
         spore.pulse += dt * 2.6;

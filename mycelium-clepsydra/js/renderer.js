@@ -91,12 +91,14 @@
       if (env.bgTheme === 'split_mycelium') {
         ctx.save();
         ctx.font = '700 10px "Segoe UI", sans-serif';
-        ctx.letterSpacing = '1px';
         ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(114, 247, 184, 0.45)';
+        ctx.fillStyle = 'rgba(114, 247, 184, 0.5)';
         ctx.fillText('LANE 1 · EMERALD CASCADE', 225, 42);
-        ctx.fillStyle = 'rgba(255, 190, 77, 0.45)';
+        ctx.fillStyle = 'rgba(255, 190, 77, 0.5)';
         ctx.fillText('LANE 2 · AMBER VAULT', 735, 42);
+        ctx.fillStyle = 'rgba(167, 255, 240, 0.45)';
+        ctx.fillText('⇄ CROSSOVER', 480, 48);
+        ctx.fillText('⇄ CROSSOVER', 480, 424);
         ctx.restore();
       }
     }
