@@ -447,28 +447,41 @@
     }
 
     _drawDualGateSyncLink(ctx, env, gates) {
-      if (!gates.syncActive || gates.gatesList.length < 2) return;
-      const g1 = gates.gatesList[0];
-      const g2 = gates.gatesList[1];
-      const pulse = 0.65 + 0.35 * Math.sin(env.elapsed * 8);
+      const list = gates.gatesList || [];
+      if (list.length < 2) return;
+
+      // Sort sequentially when sequenceOrder is present
+      const ordered = [...list].sort((a, b) => (a.sequenceOrder || 0) - (b.sequenceOrder || 0));
 
       ctx.save();
-      ctx.strokeStyle = `rgba(74, 222, 128, ${(0.55 * pulse).toFixed(2)})`;
-      ctx.lineWidth = 4;
-      ctx.shadowColor = '#4ade80';
-      ctx.shadowBlur = 16;
-      ctx.setLineDash([10, 6]);
-      ctx.beginPath();
-      ctx.moveTo(g1.x, g1.y);
-      ctx.quadraticCurveTo((g1.x + g2.x) * 0.5, g1.y - 38, g2.x, g2.y);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      for (let i = 0; i < ordered.length - 1; i++) {
+        const g1 = ordered[i];
+        const g2 = ordered[i + 1];
+        const active = g1.breached || gates.syncActive;
+        const pulse = 0.65 + 0.35 * Math.sin(env.elapsed * 8);
 
-      ctx.shadowBlur = 0;
-      ctx.font = '800 12px "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = gates.syncTimer <= 4 ? '#fda4af' : '#86efac';
-      ctx.fillText(`SYNC WINDOW: ${gates.syncTimer.toFixed(1)}s`, (g1.x + g2.x) * 0.5, g1.y - 26);
+        ctx.strokeStyle = active
+          ? `rgba(74, 222, 128, ${(0.58 * pulse).toFixed(2)})`
+          : 'rgba(148, 163, 184, 0.22)';
+        ctx.lineWidth = active ? 3.5 : 1.8;
+        ctx.shadowColor = active ? '#4ade80' : 'transparent';
+        ctx.shadowBlur = active ? 14 : 0;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(g1.x, g1.y);
+        ctx.quadraticCurveTo((g1.x + g2.x) * 0.5, Math.min(g1.y, g2.y) - 34, g2.x, g2.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (gates.syncActive) {
+        ctx.shadowBlur = 0;
+        ctx.font = '800 12px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = gates.syncTimer <= 4 ? '#fda4af' : '#86efac';
+        const midX = ordered.length === 2 ? (ordered[0].x + ordered[1].x) * 0.5 : 480;
+        ctx.fillText(`SYNC WINDOW: ${gates.syncTimer.toFixed(1)}s`, midX, ordered[0].y - 38);
+      }
       ctx.restore();
     }
 
@@ -531,13 +544,17 @@
       ctx.shadowBlur = 0;
       ctx.font = '700 10px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      const title = gate.label || 'GATE';
+      const prefix = gate.sequenceOrder ? `[${gate.sequenceOrder}] ` : '';
+      const title = `${prefix}${gate.label || 'GATE'}`;
       if (isBreached) {
         ctx.fillStyle = '#a7fff0';
         ctx.fillText(`${title} · SYNCED`, gate.x, top - 8);
       } else if (isOpen) {
         ctx.fillStyle = '#dcfce7';
         ctx.fillText(`${title} · OPEN`, gate.x, top - 8);
+      } else if (gate.prereqMet === false) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(`${title} · SEQ LOCK`, gate.x, top - 8);
       } else if (isRedLock) {
         ctx.fillStyle = '#fda4af';
         ctx.fillText(`${title} · RED LOCKED`, gate.x, top - 8);

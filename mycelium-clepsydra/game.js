@@ -251,7 +251,7 @@
       if (this.ui.menuObjective) {
         if (this.currentLevelId === 4) {
           this.ui.menuObjective.textContent =
-            'Level 4 Objective: Navigate the interconnected Deep Hyphae network, balance all 4 Vessels (A 68%, B 44%, C 58%, D 74%) via 3 Siphons, and breach the Abyssal Gate!';
+            'Level 4 Objective: Redirect water across 4 Vessels (A 68%, B 44%, C 58%, D 74%), dodge barrier combos, and breach 1:West → 2:East → 3:Abyssal Nexus in sequence!';
         } else if (this.currentLevelId === 3) {
           this.ui.menuObjective.textContent =
             'Level 3 Objective: Time Cyan/Amber/Red barriers to balance Vessels A (76%), C (56%) & B (34%), avoid moving & dead-end spores, and enter the Gate in Cyan Phase!';

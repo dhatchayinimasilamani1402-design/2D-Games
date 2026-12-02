@@ -10,13 +10,22 @@ window.HyphaeRush.LEVELS[4] = {
   subtitle: 'Level 4 · Interconnected Network Challenges',
   difficulty: 'Expert',
   bgTheme: 'deep_hyphae',
-  timeLimit: 120,
-  parTime: 75,
-  targetTolerance: 0.042,
+  timeLimit: 130,
+  parTime: 82,
+  targetTolerance: 0.045,
   dripSpeedMultiplier: 1.35,
   surgeThreshold: 35,
   surgeMaxBoost: 0.22,
   playerStart: { x: 480, y: 152 },
+  // Challenging barrier combinations across branching channels & gate approaches
+  barriers: [
+    { id: 'b4-amber-nw', type: 'amber', x: 20, y: 245, width: 170, height: 16, cycleDuration: 4.8, activeRatio: 0.45, phaseOffset: 0.0 },
+    { id: 'b4-cyan-ne', type: 'cyan', x: 770, y: 245, width: 170, height: 16, cycleDuration: 4.8, activeRatio: 0.45, phaseOffset: 0.5 },
+    { id: 'b4-cyan-w', type: 'cyan', x: 362, y: 270, width: 18, height: 105, cycleDuration: 4.4, activeRatio: 0.48, phaseOffset: 0.2 },
+    { id: 'b4-amber-e', type: 'amber', x: 580, y: 270, width: 18, height: 105, cycleDuration: 4.4, activeRatio: 0.48, phaseOffset: 0.7 },
+    { id: 'b4-red-top', type: 'red', x: 340, y: 145, width: 18, height: 95, cycleDuration: 5.4, activeRatio: 0.40, phaseOffset: 0.4 },
+    { id: 'b4-red-nexus', type: 'red', x: 395, y: 416, width: 170, height: 16, cycleDuration: 5.0, activeRatio: 0.44, phaseOffset: 0.15 }
+  ],
   // Branching subterranean root corridors & deep-cavern dividers
   laneWalls: [
     { id: 'deep-ledge-nw', x: 20, y: 182, width: 175, height: 22, style: 'shelf' },
@@ -129,12 +138,46 @@ window.HyphaeRush.LEVELS[4] = {
     { fromType: 'junction', fromIdx: 5, toType: 'vessel', toIdx: 3, cpX: 842, cpY: 358, phase: 0.4, siphonIndex: 2, vesselIndex: 3, weight: 1.0, channel: true, diverterIdx: 2, branch: 'right' },
     { fromType: 'junction', fromIdx: 4, toType: 'vessel', toIdx: 3, cpX: 680, cpY: 365, phase: 0.8, siphonIndex: 1, vesselIndex: 3, weight: 0.35 }
   ],
-  gate: {
-    x: 480,
-    y: 492,
-    width: 92,
-    height: 50
-  },
+  // Three interconnected sequential gates with synchronized timing & distinct conditions
+  gateSyncWindow: 18,
+  gates: [
+    {
+      id: 'gate-west',
+      label: 'WEST SEAL',
+      shortLabel: '1:W',
+      sequenceOrder: 1,
+      requiresGateIds: [],
+      x: 232,
+      y: 492,
+      width: 82,
+      height: 46,
+      vesselIndices: [0, 1]
+    },
+    {
+      id: 'gate-east',
+      label: 'EAST SEAL',
+      shortLabel: '2:E',
+      sequenceOrder: 2,
+      requiresGateIds: ['gate-west'],
+      x: 728,
+      y: 492,
+      width: 82,
+      height: 46,
+      vesselIndices: [2, 3]
+    },
+    {
+      id: 'gate-abyss',
+      label: 'ABYSSAL NEXUS',
+      shortLabel: '3:N',
+      sequenceOrder: 3,
+      requiresGateIds: ['gate-west', 'gate-east'],
+      x: 480,
+      y: 492,
+      width: 92,
+      height: 50,
+      vesselIndices: [0, 1, 2, 3]
+    }
+  ],
   deadEnds: [
     { id: 'deadend-deep-w', x: 252, y: 242, radius: 18, pulse: 0.3 },
     { id: 'deadend-deep-e', x: 708, y: 242, radius: 18, pulse: 1.8 },

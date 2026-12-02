@@ -42,6 +42,9 @@
       this.gatesList = gateDefs.map((g) => ({
         ...g,
         vesselIndices: g.vesselIndices || defaultVesselIndices,
+        requiresGateIds: g.requiresGateIds || [],
+        sequenceOrder: g.sequenceOrder || null,
+        prereqMet: true,
         open: false,
         breached: false,
         openProgress: 0,
@@ -87,10 +90,13 @@
       this.overflowWarned = {};
       this.emptyWarned = {};
 
+      const hasSequential = this.gatesList.some((g) => g.requiresGateIds.length > 0);
       this.feedback = {
-        text: this.gatesList.length > 1
-          ? `Dual Gates: Balance each lane’s vessel to open its Gate, then breach both within ${this.syncWindowMax}s!`
-          : 'Balance Vessel A & Vessel B water levels to unlock the Gate.',
+        text: hasSequential
+          ? `Sequential Gates: Match Vessels & breach 1:West → 2:East → 3:Nexus within ${this.syncWindowMax}s sync!`
+          : (this.gatesList.length > 1
+            ? `Dual Gates: Balance each lane’s vessel to open its Gate, then breach both within ${this.syncWindowMax}s!`
+            : 'Balance Vessel A & Vessel B water levels to unlock the Gate.'),
         tone: 'info',
         timer: 4.8
       };
@@ -267,19 +273,24 @@
         }
       }
 
-      // 1. Update each independent gate's open condition & stability margin
+      // 1. Update each independent gate's open condition, sequential prerequisites & stability
       const tol = this.tolerance;
       const phaseAllowsGate = !this.colorPhase.enabled || this.colorPhase.current === 'cyan';
+      const gateById = {};
+      for (const g of this.gatesList) gateById[g.id] = g;
 
       for (const gate of this.gatesList) {
         if (gate.lockedFlash > 0) {
           gate.lockedFlash = Math.max(0, gate.lockedFlash - dt * 2.5);
         }
 
+        const prereqMet = gate.requiresGateIds.every((reqId) => gateById[reqId]?.breached);
+        gate.prereqMet = prereqMet;
+
         const matchedAll = gate.vesselIndices.every((idx) => this.env.vessels[idx]?.matched);
         gate.vesselsMatched = matchedAll;
         gate.phaseState = this.colorPhase.enabled ? this.colorPhase.current : 'cyan';
-        gate.open = gate.breached || (matchedAll && phaseAllowsGate);
+        gate.open = gate.breached || (prereqMet && matchedAll && phaseAllowsGate);
 
         const targetProgress = gate.open ? 1 : (gate.phaseState === 'amber' && matchedAll ? 0.24 : 0);
         gate.openProgress += (targetProgress - gate.openProgress) * Math.min(1, dt * 8);
@@ -443,14 +454,26 @@
             if (this.gatesList.length > 1) {
               if (this.invulnTimer <= 0) {
                 this.incorrectGateOpenings += 1;
-                const reqLabels = gate.vesselIndices
-                  .map((idx) => this.env.vessels[idx]?.label || `Vessel ${idx + 1}`)
-                  .join(' & ');
-                this._applyMistakePenalty(
-                  `Incorrect gate opening! Match ${reqLabels} before entering ${gate.label}!`,
-                  { x: gate.x, y: gy },
-                  'WRONG TIMING! -1'
-                );
+                if (!gate.prereqMet && gate.requiresGateIds.length > 0) {
+                  const reqNames = gate.requiresGateIds
+                    .filter((id) => !gateById[id]?.breached)
+                    .map((id) => gateById[id]?.label || id)
+                    .join(' & ');
+                  this._applyMistakePenalty(
+                    `Sequential lock! Breach ${reqNames} before ${gate.label}!`,
+                    { x: gate.x, y: gy },
+                    'WRONG ORDER! -1'
+                  );
+                } else {
+                  const reqLabels = gate.vesselIndices
+                    .map((idx) => this.env.vessels[idx]?.label || `Vessel ${idx + 1}`)
+                    .join(' & ');
+                  this._applyMistakePenalty(
+                    `Incorrect gate opening! Match ${reqLabels} before entering ${gate.label}!`,
+                    { x: gate.x, y: gy },
+                    'WRONG TIMING! -1'
+                  );
+                }
                 if (this.outcome) return this.outcome;
               }
             } else if (gate.lockedFlash <= 0.1) {
@@ -485,7 +508,7 @@
               return this.outcome;
             }
 
-            // Dual-gate: mark this lane's gate as breached & check if all gates are breached
+            // Multi-gate: mark this gate as breached & check if all gates are breached
             gate.breached = true;
             const remainingGates = this.gatesList.filter((g) => !g.breached);
             if (remainingGates.length === 0) {
@@ -494,16 +517,19 @@
               this.outcome = {
                 result: 'won',
                 lastGate: gate,
-                reason: 'Both Emerald and Amber Gates synchronized in time!'
+                reason: this.gatesList.length >= 3
+                  ? 'All 3 sequential Deep Hyphae gates synchronized in time!'
+                  : 'Both Emerald and Amber Gates synchronized in time!'
               };
               return this.outcome;
             }
 
-            // Start dual-gate sync window timer
+            // Start or refresh sequential gate sync window timer
             this.syncActive = true;
             this.syncTimer = this.syncWindowMax;
+            const nextGate = remainingGates[0];
             this.pushFeedback(
-              `${gate.label} breached! Reach ${remainingGates[0].label} within ${this.syncWindowMax}s!`,
+              `${gate.label} breached! Reach ${nextGate.label} within ${this.syncWindowMax}s!`,
               'success',
               { x: gate.x, y: gy },
               'GATE SYNCED!'

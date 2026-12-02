@@ -37,8 +37,14 @@
         this._updateLevel2(state);
         return;
       }
-      if (this.levelId === 3 || this.levelId === 4) {
+      if (this.levelId === 3) {
         this.step = state.gates.gate.open ? 1 : 0;
+        return;
+      }
+      if (this.levelId === 4) {
+        const gates = state.gates.gatesList || [];
+        const breachedCount = gates.filter((g) => g.breached).length;
+        this.step = breachedCount;
         return;
       }
 
@@ -109,18 +115,27 @@
         };
       }
       if (this.levelId === 4) {
-        const gate = gatesOrGate.gate || gatesOrGate;
-        if (gate.open) {
+        const gates = gatesOrGate.gatesList || [];
+        const nextGate = gates.find((g) => !g.breached) || gates[0];
+        const breachedCount = gates.filter((g) => g.breached).length;
+        if (breachedCount === 2 && nextGate) {
           return {
-            stepLabel: 'OBJ 2 / 2',
-            text: 'All 4 Deep Hyphae vessels balanced! Navigate the branching channels into the open Gate!',
-            target: { x: gate.x, y: gate.y, r: 58, label: 'ENTER GATE' }
+            stepLabel: 'OBJ 3 / 3',
+            text: `West & East Seals synced! Keep all 4 vessels balanced, cross the Red Barrier & enter ${nextGate.label} (${gatesOrGate.syncTimer.toFixed(1)}s)!`,
+            target: nextGate.open ? { x: nextGate.x, y: nextGate.y, r: 56, label: 'FINAL GATE' } : null
+          };
+        }
+        if (breachedCount === 1 && nextGate) {
+          return {
+            stepLabel: 'OBJ 2 / 3',
+            text: `West Seal synced! Match Vessels C (58%) & D (74%) and breach ${nextGate.label} within ${gatesOrGate.syncTimer.toFixed(1)}s!`,
+            target: nextGate.open ? { x: nextGate.x, y: nextGate.y, r: 52, label: 'BREACH EAST' } : null
           };
         }
         return {
-          stepLabel: 'OBJ 1 / 2',
-          text: 'Balance Vessels A (68%), B (44%), C (58%) & D (74%) via Siphons (Z/X, C/V, B/N) & click Diverter Valves (or press F) to redirect water!',
-          target: null
+          stepLabel: 'OBJ 1 / 3',
+          text: 'Balance Vessels A (68%) & B (44%) via Siphons (Z/X, C/V, B/N) & Diverter Valves (Click/F) to open [1] West Seal!',
+          target: nextGate && nextGate.open ? { x: nextGate.x, y: nextGate.y, r: 52, label: 'BREACH WEST' } : null
         };
       }
 
