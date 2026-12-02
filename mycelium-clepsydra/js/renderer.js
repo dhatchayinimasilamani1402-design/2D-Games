@@ -30,6 +30,7 @@
       this._drawFungalRoots(ctx, env);
       this._drawLaneWalls(ctx, env);
       this._drawHyphaeNetwork(ctx, env);
+      this._drawBarriers(ctx, env, state.barriers);
       this._drawDualGateSyncLink(ctx, env, state.gates);
       this._drawGates(ctx, env, state.gates);
       this._drawDeadEnds(ctx, env, state.gates.deadEnds);
@@ -60,6 +61,10 @@
         grad.addColorStop(0, '#050611');
         grad.addColorStop(0.55, '#0b1224');
         grad.addColorStop(1, '#14172b');
+      } else if (env.bgTheme === 'sporestorm') {
+        grad.addColorStop(0, '#09040f');
+        grad.addColorStop(0.55, '#160b24');
+        grad.addColorStop(1, '#1f0d1e');
       } else {
         grad.addColorStop(0, config.COLORS.BG_TOP);
         grad.addColorStop(0.55, config.COLORS.BG_MID);
@@ -74,11 +79,17 @@
             { x: 740, y: 260, r: 260, color: 'rgba(167, 139, 250, 0.10)' },
             { x: 480, y: 470, r: 190, color: 'rgba(255, 190, 77, 0.06)' }
           ]
-        : [
-            { x: 185, y: 155, r: 170, color: 'rgba(59, 244, 213, 0.08)' },
-            { x: 480, y: 310, r: 220, color: 'rgba(107, 229, 255, 0.07)' },
-            { x: 775, y: 155, r: 170, color: 'rgba(167, 139, 250, 0.08)' }
-          ];
+        : (env.bgTheme === 'sporestorm'
+          ? [
+              { x: 165, y: 185, r: 210, color: 'rgba(59, 244, 213, 0.08)' },
+              { x: 480, y: 340, r: 245, color: 'rgba(244, 63, 94, 0.09)' },
+              { x: 795, y: 185, r: 210, color: 'rgba(245, 158, 11, 0.08)' }
+            ]
+          : [
+              { x: 185, y: 155, r: 170, color: 'rgba(59, 244, 213, 0.08)' },
+              { x: 480, y: 310, r: 220, color: 'rgba(107, 229, 255, 0.07)' },
+              { x: 775, y: 155, r: 170, color: 'rgba(167, 139, 250, 0.08)' }
+            ]);
       for (const pool of pools) {
         const pulse = 1 + 0.06 * Math.sin(env.elapsed * 1.4);
         const radGrad = ctx.createRadialGradient(pool.x, pool.y, 10, pool.x, pool.y, pool.r * pulse);
@@ -286,6 +297,93 @@
       ctx.lineTo(x, y + radius);
       ctx.quadraticCurveTo(x, y, x + radius, y);
       ctx.closePath();
+    }
+
+    _drawBarriers(ctx, env, barrierSystem) {
+      if (!barrierSystem || !barrierSystem.barriers || barrierSystem.barriers.length === 0) return;
+
+      for (const b of barrierSystem.barriers) {
+        const meta = b.meta;
+        const horizontal = b.width >= b.height;
+        const p1 = horizontal
+          ? { x: b.x + 6, y: b.y + b.height * 0.5 }
+          : { x: b.x + b.width * 0.5, y: b.y + 6 };
+        const p2 = horizontal
+          ? { x: b.x + b.width - 6, y: b.y + b.height * 0.5 }
+          : { x: b.x + b.width * 0.5, y: b.y + b.height - 6 };
+
+        ctx.save();
+
+        if (b.state === 'open' && b.intensity < 0.08) {
+          // Faint guide trace showing open barrier corridor
+          ctx.strokeStyle = meta.color;
+          ctx.globalAlpha = 0.2;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 8]);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          // Active or transitioning warning energy beam
+          const flicker = b.state === 'warning'
+            ? 0.45 + 0.45 * Math.sin(env.elapsed * 26)
+            : 1;
+          const alpha = Math.min(1, Math.max(0.18, b.intensity) * flicker + b.hitFlash * 0.35);
+
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = meta.glow;
+          ctx.shadowColor = meta.color;
+          ctx.shadowBlur = b.state === 'active' ? 18 + b.hitFlash * 14 : 10;
+          this._roundRectPath(ctx, b.x, b.y, b.width, b.height, 8);
+          ctx.fill();
+
+          // Bright inner animated plasma/energy core
+          ctx.strokeStyle = b.hitFlash > 0.2 ? '#ffffff' : meta.core;
+          ctx.lineWidth = b.state === 'active' ? 3 : 1.6;
+          if (b.state === 'warning') {
+            ctx.setLineDash([8, 6]);
+          }
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Traveling energy pulse along active barrier
+          if (b.state === 'active') {
+            const waveT = (env.elapsed * 1.4 + b.phaseOffset) % 1;
+            const wx = p1.x + (p2.x - p1.x) * waveT;
+            const wy = p1.y + (p2.y - p1.y) * waveT;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(wx, wy, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Emitter pylons at both ends with cycle timer ring
+        ctx.globalAlpha = 1;
+        ctx.shadowColor = meta.color;
+        ctx.shadowBlur = b.state === 'active' ? 12 : 4;
+        for (const pt of [p1, p2]) {
+          ctx.fillStyle = '#0d1522';
+          ctx.strokeStyle = meta.color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = b.state === 'active' ? meta.core : meta.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
     }
 
     _drawDualGateSyncLink(ctx, env, gates) {

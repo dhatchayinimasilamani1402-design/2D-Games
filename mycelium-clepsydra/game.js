@@ -31,6 +31,7 @@
       this.environment = new ns.Environment(this.config);
       this.water = new ns.WaterSystem(this.config, this.environment);
       this.gates = new ns.GateAndHazardSystem(this.config, this.environment);
+      this.barriers = new ns.BarrierSystem(this.config);
       this.scoring = new ns.ScoringSystem();
       this.tutorial = new ns.TutorialGuide();
       this.renderer = new ns.Renderer(this.canvas, this.config);
@@ -80,6 +81,7 @@
       }
       this.environment.loadLevel(this.levelDef);
       this.gates.loadLevel(this.levelDef);
+      this.barriers.loadLevel(this.levelDef);
       this.water.reset(this.levelDef);
       this.scoring.reset(this.levelDef);
       this.player.reset();
@@ -210,6 +212,9 @@
       if (this.ui.btnSelectL2) {
         this.ui.btnSelectL2.classList.toggle('active', this.currentLevelId === 2);
       }
+      if (this.ui.btnSelectL3) {
+        this.ui.btnSelectL3.classList.toggle('active', this.currentLevelId === 3);
+      }
       if (this.ui.btnStart) {
         this.ui.btnStart.textContent = `Start Level ${this.currentLevelId}`;
       }
@@ -221,10 +226,18 @@
       }
       this._syncLevelRecordMeta(1, this.ui.chipMetaL1);
       this._syncLevelRecordMeta(2, this.ui.chipMetaL2);
+      this._syncLevelRecordMeta(3, this.ui.chipMetaL3);
       if (this.ui.menuObjective) {
-        this.ui.menuObjective.textContent = this.currentLevelId === 2
-          ? 'Level 2 Objective: Balance Vessel A (72%) in Lane 1 & Vessel B (42%) in Lane 2 simultaneously, then breach both Emerald & Amber Gates within 12s!'
-          : 'Level 1 Objective: Learn water-drip siphon flow to match Vessel A (65%) & Vessel B (50%), then enter the Mycelial Gate before time runs out!';
+        if (this.currentLevelId === 3) {
+          this.ui.menuObjective.textContent =
+            'Level 3 Objective: Navigate Red, Amber & Cyan cycling barriers, match Vessel A (68%) & Vessel B (46%), and breach the Sporestorm Gate!';
+        } else if (this.currentLevelId === 2) {
+          this.ui.menuObjective.textContent =
+            'Level 2 Objective: Balance Vessel A (72%) in Lane 1 & Vessel B (42%) in Lane 2 simultaneously, then breach both Emerald & Amber Gates within 12s!';
+        } else {
+          this.ui.menuObjective.textContent =
+            'Level 1 Objective: Learn water-drip siphon flow to match Vessel A (65%) & Vessel B (50%), then enter the Mycelial Gate before time runs out!';
+        }
       }
     }
 
@@ -250,6 +263,9 @@
       }
       if (this.ui.btnSelectL2) {
         this.ui.btnSelectL2.addEventListener('click', () => this.selectLevel(2));
+      }
+      if (this.ui.btnSelectL3) {
+        this.ui.btnSelectL3.addEventListener('click', () => this.selectLevel(3));
       }
       if (this.ui.btnWinNext) {
         this.ui.btnWinNext.addEventListener('click', () => {
@@ -534,7 +550,7 @@
       this.ui.hud.classList.toggle('hidden', this.state === S.MENU);
       if (this.ui.btnTips) {
         this.ui.btnTips.style.display = '';
-        this.ui.btnTips.textContent = this.currentLevelId === 2 ? 'Goals' : 'Tips';
+        this.ui.btnTips.textContent = this.currentLevelId >= 2 ? 'Goals' : 'Tips';
       }
     }
 
@@ -662,7 +678,14 @@
           height: this.config.CANVAS_HEIGHT
         });
         this.water.update(dt, this.player, this.input);
+        this.barriers.update(dt);
         let outcome = this.gates.update(dt, this.player);
+        if (!outcome) {
+          outcome = this.barriers.resolveCollisions(this.player, this.gates);
+          const margin = this.player.radius + 18;
+          this.player.x = Math.max(margin, Math.min(this.config.CANVAS_WIDTH - margin, this.player.x));
+          this.player.y = Math.max(margin, Math.min(this.config.CANVAS_HEIGHT - margin, this.player.y));
+        }
         const tol = this.levelDef?.targetTolerance || this.config.WATER.TARGET_TOLERANCE;
         this.scoring.update(dt, this.environment.vessels, this.gates.gatesList, tol);
         if (!outcome && this.timeRemaining <= 0) {
@@ -695,6 +718,7 @@
         environment: this.environment,
         water: this.water,
         gates: this.gates,
+        barriers: this.barriers,
         input: this.input,
         tutorialPrompt,
         completionAnim: this.completionAnim,
@@ -740,8 +764,10 @@
       menuObjective: document.getElementById('menu-objective'),
       chipMetaL1: document.getElementById('chip-meta-l1'),
       chipMetaL2: document.getElementById('chip-meta-l2'),
+      chipMetaL3: document.getElementById('chip-meta-l3'),
       btnSelectL1: document.getElementById('btn-select-l1'),
       btnSelectL2: document.getElementById('btn-select-l2'),
+      btnSelectL3: document.getElementById('btn-select-l3'),
       btnStart: document.getElementById('btn-start'),
       btnPause: document.getElementById('btn-pause'),
       btnResume: document.getElementById('btn-resume'),

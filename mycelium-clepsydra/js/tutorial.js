@@ -37,6 +37,10 @@
         this._updateLevel2(state);
         return;
       }
+      if (this.levelId === 3) {
+        this.step = state.gates.gate.open ? 1 : 0;
+        return;
+      }
 
       const vA = state.environment.vessels[0];
       const vB = state.environment.vessels[1];
@@ -80,6 +84,21 @@
 
       if (this.levelId === 2) {
         return this._getLevel2Prompt(environment, gatesOrGate);
+      }
+      if (this.levelId === 3) {
+        const gate = gatesOrGate.gate || gatesOrGate;
+        if (gate.open) {
+          return {
+            stepLabel: 'OBJ 2 / 2',
+            text: 'Gate is OPEN! Time the Red Barrier cycle and enter the Sporestorm Gate!',
+            target: { x: gate.x, y: gate.y, r: 58, label: 'ENTER GATE' }
+          };
+        }
+        return {
+          stepLabel: 'OBJ 1 / 2',
+          text: 'Time Cyan & Amber barriers to reach Siphons W/E (or use Z/X & C/V) and match Vessels A & B!',
+          target: null
+        };
       }
 
       const gate = gatesOrGate.gate || gatesOrGate;
