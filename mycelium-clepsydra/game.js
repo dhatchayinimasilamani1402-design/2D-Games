@@ -134,14 +134,20 @@
       if (!container) return;
       container.innerHTML = '';
       this.vesselHudNodes = [];
+      const compact = this.environment.vessels.length >= 5;
 
       for (const v of this.environment.vessels) {
         const pill = document.createElement('div');
-        pill.className = 'hud-pill vessel-pill';
+        pill.className = compact ? 'hud-pill vessel-pill compact' : 'hud-pill vessel-pill';
+        const cap = v.capacity !== undefined ? v.capacity : 1;
+        const capL = Math.round(cap * 100);
+        pill.title = `${v.label} · Capacity ${capL}L · Target ${Math.round(v.target * 100)}%`;
 
         const label = document.createElement('span');
         label.className = 'hud-label';
-        label.textContent = v.label.toUpperCase();
+        label.textContent = compact
+          ? `${v.shortLabel || v.label}·${capL}L`
+          : v.label.toUpperCase();
 
         const wrap = document.createElement('div');
         wrap.className = 'vessel-bar-wrap';
@@ -174,14 +180,17 @@
       if (!container) return;
       container.innerHTML = '';
       this.siphonHudNodes = [];
+      const compact = this.environment.siphons.length >= 4;
+      const keyHints = [['Z', 'X'], ['C', 'V'], ['B', 'N'], [',', '.']];
 
       this.environment.siphons.forEach((s, idx) => {
         const pill = document.createElement('div');
-        pill.className = 'hud-pill siphon-controls';
+        pill.className = compact ? 'hud-pill siphon-controls compact' : 'hud-pill siphon-controls';
+        const pair = keyHints[idx] || ['Q', 'E'];
 
         const label = document.createElement('span');
         label.className = 'hud-label';
-        label.textContent = s.label.toUpperCase();
+        label.textContent = compact ? `S${idx + 1}` : s.label.toUpperCase();
 
         const flowEl = document.createElement('span');
         flowEl.className = 'hud-value';
@@ -190,7 +199,7 @@
         btnDown.className = 'hud-mini-btn';
         btnDown.type = 'button';
         btnDown.textContent = '−';
-        btnDown.title = idx === 0 ? 'Decrease Flow (Z / Q)' : 'Decrease Flow (C / Q)';
+        btnDown.title = `Decrease Flow (${pair[0]} / Q)`;
         btnDown.addEventListener('click', () => {
           if (this.state === this.config.STATES.PLAYING) {
             this.water.selectSiphon(idx);
@@ -206,7 +215,7 @@
         btnUp.className = 'hud-mini-btn';
         btnUp.type = 'button';
         btnUp.textContent = '+';
-        btnUp.title = idx === 0 ? 'Increase Flow (X / E)' : 'Increase Flow (V / E)';
+        btnUp.title = `Increase Flow (${pair[1]} / E)`;
         btnUp.addEventListener('click', () => {
           if (this.state === this.config.STATES.PLAYING) {
             this.water.selectSiphon(idx);
@@ -277,7 +286,7 @@
       if (this.ui.menuObjective) {
         if (this.currentLevelId === 5) {
           this.ui.menuObjective.textContent =
-            'Level 5 Objective: Awaken the 4 Ancient Clepsydras (70%, 46%, 60%, 76%) across the giant fungal temple and enter the Grand Clepsydra Gate!';
+            'Level 5 Objective: Balance 5 Ancient Clepsydras (60L–150L capacities: 74%, 46%, 62%, 56%, 80%) using 4 Siphons (Z/X, C/V, B/N, ,/.) & 4 Diverter Valves!';
         } else if (this.currentLevelId === 4) {
           this.ui.menuObjective.textContent =
             'Level 4 Objective: Redirect water across 4 Vessels (A 68%, B 44%, C 58%, D 74%), dodge barrier combos, and breach 1:West → 2:East → 3:Abyssal Nexus in sequence!';
@@ -736,7 +745,9 @@
           this.ui.btnLoseRecover.textContent = `Recover Safe Point (${this.recoveriesLeft} left)`;
         }
         if (this.ui.loseTip) {
-          if (this.currentLevelId === 3) {
+          if (this.currentLevelId === 5) {
+            this.ui.loseTip.textContent = 'Tip: Compact Clepsydras (60L/75L) react rapidly while 150L Clepsydra III shifts slowly—tune Siphons 1–4 & 4 Diverters simultaneously!';
+          } else if (this.currentLevelId === 3) {
             this.ui.loseTip.textContent = 'Tip: Steady Siphon W near ~42% and Siphon E near ~32%, wait for Cyan Phase + Red Barrier drop, and avoid dead-end alcoves!';
           } else if (this.currentLevelId === 2 && this.gates.incorrectGateOpenings > 0) {
             this.ui.loseTip.textContent = 'Tip: Only enter a Gate after its lane vessel reaches its amber target line, then breach the 2nd Gate within 12s!';

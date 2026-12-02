@@ -1,5 +1,5 @@
 /**
- * Level 5 definition: The Ancient Clepsydra (Final Championship Temple Environment).
+ * Level 5 definition: The Ancient Clepsydra (Phase 22 – Ultimate Water Challenge).
  */
 window.HyphaeRush = window.HyphaeRush || {};
 window.HyphaeRush.LEVELS = window.HyphaeRush.LEVELS || {};
@@ -7,149 +7,181 @@ window.HyphaeRush.LEVELS = window.HyphaeRush.LEVELS || {};
 window.HyphaeRush.LEVELS[5] = {
   id: 5,
   name: 'The Ancient Clepsydra',
-  subtitle: 'Level 5 · Final Championship',
+  subtitle: 'Level 5 · Ultimate Water Challenge',
   difficulty: 'Championship',
   bgTheme: 'ancient_temple',
   hasIntro: true,
-  timeLimit: 140,
-  parTime: 90,
-  targetTolerance: 0.044,
-  dripSpeedMultiplier: 1.45,
+  timeLimit: 150,
+  parTime: 95,
+  targetTolerance: 0.04,
+  dripSpeedMultiplier: 1.55,
   surgeThreshold: 40,
   surgeMaxBoost: 0.25,
-  playerStart: { x: 480, y: 162 },
+  playerStart: { x: 480, y: 156 },
   // Carved ancient fungal temple colonnades & sanctum walkways
   laneWalls: [
-    { id: 'temple-col-nw', x: 265, y: 98, width: 28, height: 142, style: 'temple' },
-    { id: 'temple-col-ne', x: 667, y: 98, width: 28, height: 142, style: 'temple' },
-    { id: 'temple-arch-w', x: 24, y: 205, width: 165, height: 22, style: 'temple' },
-    { id: 'temple-arch-e', x: 771, y: 205, width: 165, height: 22, style: 'temple' },
-    { id: 'temple-altar-mid', x: 410, y: 256, width: 140, height: 22, style: 'temple' },
-    { id: 'temple-step-w', x: 205, y: 312, width: 145, height: 22, style: 'temple' },
-    { id: 'temple-step-e', x: 610, y: 312, width: 145, height: 22, style: 'temple' }
+    { id: 'temple-col-nw', x: 265, y: 98, width: 26, height: 136, style: 'temple' },
+    { id: 'temple-col-ne', x: 669, y: 98, width: 26, height: 136, style: 'temple' },
+    { id: 'temple-arch-w', x: 24, y: 205, width: 140, height: 20, style: 'temple' },
+    { id: 'temple-arch-e', x: 796, y: 205, width: 140, height: 20, style: 'temple' },
+    { id: 'temple-altar-mid', x: 415, y: 238, width: 130, height: 20, style: 'temple' },
+    { id: 'temple-step-w', x: 205, y: 292, width: 130, height: 20, style: 'temple' },
+    { id: 'temple-step-e', x: 625, y: 292, width: 130, height: 20, style: 'temple' }
   ],
-  // Three ancient sanctum siphons
+  // Four independently controllable sanctum siphons
   siphons: [
-    { id: 'siphon-temple-w', label: 'Siphon W', x: 130, y: 118, radius: 25, active: true, flowRate: 0.45 },
-    { id: 'siphon-temple-c', label: 'Siphon S', x: 480, y: 92, radius: 26, active: true, flowRate: 0.36 },
-    { id: 'siphon-temple-e', label: 'Siphon E', x: 830, y: 118, radius: 25, active: true, flowRate: 0.48 }
+    { id: 'siphon-temple-1', label: 'Siphon 1', x: 110, y: 112, radius: 24, active: true, flowRate: 0.44 },
+    { id: 'siphon-temple-2', label: 'Siphon 2', x: 345, y: 92, radius: 24, active: true, flowRate: 0.42 },
+    { id: 'siphon-temple-3', label: 'Siphon 3', x: 615, y: 92, radius: 24, active: true, flowRate: 0.36 },
+    { id: 'siphon-temple-4', label: 'Siphon 4', x: 850, y: 112, radius: 24, active: true, flowRate: 0.46 }
   ],
-  // Nine temple network junctions including 3 interactive ancient diverter valves
+  // Eleven temple network junctions including 4 interactive diverter valves
   junctions: [
-    { id: 't-j-nw', x: 220, y: 185, radius: 16, diverter: true, label: 'West Altar', modeIndex: 1, modes: ['left', 'split', 'right'] },
-    { id: 't-j-nc', x: 480, y: 196, radius: 15 },
-    { id: 't-j-ne', x: 740, y: 185, radius: 16, diverter: true, label: 'East Altar', modeIndex: 1, modes: ['left', 'split', 'right'] },
-    { id: 't-j-mw', x: 120, y: 295, radius: 13 },
-    { id: 't-j-mc-w', x: 385, y: 220, radius: 12 },
-    { id: 't-j-mc-e', x: 575, y: 220, radius: 12 },
-    { id: 't-j-me', x: 840, y: 295, radius: 13 },
-    { id: 't-j-core', x: 480, y: 332, radius: 18, diverter: true, label: 'Clepsydra Core', modeIndex: 1, modes: ['left', 'split', 'right'] },
-    { id: 't-j-lower', x: 480, y: 392, radius: 15 }
+    { id: 't-j-nw', x: 195, y: 178, radius: 16, diverter: true, label: 'West Altar', modeIndex: 1, modes: ['left', 'split', 'right'] },
+    { id: 't-j-cw-top', x: 345, y: 158, radius: 13 },
+    { id: 't-j-ne', x: 765, y: 178, radius: 16, diverter: true, label: 'East Altar', modeIndex: 1, modes: ['left', 'split', 'right'] },
+    { id: 't-j-mw', x: 112, y: 295, radius: 13 },
+    { id: 't-j-cw', x: 382, y: 224, radius: 16, diverter: true, label: 'Inner West', modeIndex: 1, modes: ['left', 'split', 'right'] },
+    { id: 't-j-ce', x: 578, y: 224, radius: 16, diverter: true, label: 'Inner East', modeIndex: 1, modes: ['left', 'split', 'right'] },
+    { id: 't-j-me', x: 848, y: 295, radius: 13 },
+    { id: 't-j-low-w', x: 274, y: 348, radius: 13 },
+    { id: 't-j-core', x: 480, y: 290, radius: 15 },
+    { id: 't-j-low-e', x: 686, y: 348, radius: 13 },
+    { id: 't-j-ce-top', x: 615, y: 158, radius: 13 }
   ],
-  // Four ornate ancient water vessels (Clepsydras)
+  // Five ornate ancient Clepsydras with varied capacities (60L – 150L) and targets
   vessels: [
     {
       id: 'clepsydra-1',
       label: 'Clepsydra I',
       shortLabel: 'I',
       style: 'clepsydra',
-      x: 145,
-      y: 438,
-      width: 62,
-      height: 92,
-      fill: 0.34,
-      target: 0.70,
-      drainRate: 0.080,
-      maxInflowRate: 0.19
+      capacity: 0.75,
+      x: 112,
+      y: 448,
+      width: 50,
+      height: 96,
+      fill: 0.30,
+      target: 0.74,
+      drainRate: 0.068,
+      maxInflowRate: 0.175
     },
     {
       id: 'clepsydra-2',
       label: 'Clepsydra II',
       shortLabel: 'II',
       style: 'clepsydra',
-      x: 340,
-      y: 438,
-      width: 62,
-      height: 92,
-      fill: 0.66,
+      capacity: 1.0,
+      x: 274,
+      y: 448,
+      width: 60,
+      height: 88,
+      fill: 0.68,
       target: 0.46,
-      drainRate: 0.072,
-      maxInflowRate: 0.19
+      drainRate: 0.064,
+      maxInflowRate: 0.175
     },
     {
       id: 'clepsydra-3',
       label: 'Clepsydra III',
       shortLabel: 'III',
       style: 'clepsydra',
-      x: 620,
-      y: 438,
-      width: 62,
-      height: 92,
-      fill: 0.32,
-      target: 0.60,
-      drainRate: 0.074,
-      maxInflowRate: 0.19
+      capacity: 1.50,
+      x: 480,
+      y: 374,
+      width: 78,
+      height: 84,
+      fill: 0.34,
+      target: 0.62,
+      drainRate: 0.066,
+      maxInflowRate: 0.185
     },
     {
       id: 'clepsydra-4',
       label: 'Clepsydra IV',
       shortLabel: 'IV',
       style: 'clepsydra',
-      x: 815,
-      y: 438,
-      width: 62,
-      height: 92,
-      fill: 0.36,
-      target: 0.76,
-      drainRate: 0.084,
-      maxInflowRate: 0.19
+      capacity: 1.25,
+      x: 686,
+      y: 448,
+      width: 68,
+      height: 84,
+      fill: 0.28,
+      target: 0.56,
+      drainRate: 0.065,
+      maxInflowRate: 0.180
+    },
+    {
+      id: 'clepsydra-5',
+      label: 'Clepsydra V',
+      shortLabel: 'V',
+      style: 'clepsydra',
+      capacity: 0.60,
+      x: 848,
+      y: 448,
+      width: 46,
+      height: 80,
+      fill: 0.42,
+      target: 0.80,
+      drainRate: 0.068,
+      maxInflowRate: 0.175
     }
   ],
-  // Massive 26-link temple hyphae web
+  // Complex multi-siphon, multi-diverter temple hyphae web (30 tendrils)
   hyphaeDefs: [
     // Primary siphon aqueducts
-    { fromType: 'siphon', fromIdx: 0, toType: 'junction', toIdx: 0, cpX: 175, cpY: 145, phase: 0.0, siphonIndex: 0, weight: 1.0, channel: true },
-    { fromType: 'siphon', fromIdx: 0, toType: 'junction', toIdx: 3, cpX: 78, cpY: 205, phase: 0.35, siphonIndex: 0, weight: 1.0, channel: true },
-    { fromType: 'siphon', fromIdx: 1, toType: 'junction', toIdx: 1, cpX: 480, cpY: 142, phase: 0.15, siphonIndex: 1, weight: 1.0, channel: true },
-    { fromType: 'siphon', fromIdx: 2, toType: 'junction', toIdx: 2, cpX: 785, cpY: 145, phase: 0.55, siphonIndex: 2, weight: 1.0, channel: true },
-    { fromType: 'siphon', fromIdx: 2, toType: 'junction', toIdx: 6, cpX: 882, cpY: 205, phase: 0.8, siphonIndex: 2, weight: 1.0, channel: true },
+    { fromType: 'siphon', fromIdx: 0, toType: 'junction', toIdx: 0, cpX: 155, cpY: 140, phase: 0.0, siphonIndex: 0, weight: 1.0, channel: true },
+    { fromType: 'siphon', fromIdx: 0, toType: 'junction', toIdx: 3, cpX: 66, cpY: 205, phase: 0.3, siphonIndex: 0, weight: 1.0, channel: true },
+    { fromType: 'siphon', fromIdx: 1, toType: 'junction', toIdx: 1, cpX: 345, cpY: 126, phase: 0.15, siphonIndex: 1, weight: 1.0, channel: true },
+    { fromType: 'siphon', fromIdx: 2, toType: 'junction', toIdx: 10, cpX: 615, cpY: 126, phase: 0.55, siphonIndex: 2, weight: 1.0, channel: true },
+    { fromType: 'siphon', fromIdx: 3, toType: 'junction', toIdx: 2, cpX: 805, cpY: 140, phase: 0.25, siphonIndex: 3, weight: 1.0, channel: true },
+    { fromType: 'siphon', fromIdx: 3, toType: 'junction', toIdx: 6, cpX: 894, cpY: 205, phase: 0.75, siphonIndex: 3, weight: 1.0, channel: true },
 
-    // Upper sanctum cross-links
-    { fromType: 'junction', fromIdx: 0, toType: 'junction', toIdx: 4, cpX: 300, cpY: 185, phase: 0.25, siphonIndex: 0, weight: 0.7 },
-    { fromType: 'junction', fromIdx: 4, toType: 'junction', toIdx: 1, cpX: 430, cpY: 195, phase: 0.65, siphonIndex: 0, weight: 0.6 },
-    { fromType: 'junction', fromIdx: 1, toType: 'junction', toIdx: 5, cpX: 530, cpY: 195, phase: 0.1, siphonIndex: 1, weight: 0.6 },
-    { fromType: 'junction', fromIdx: 5, toType: 'junction', toIdx: 2, cpX: 660, cpY: 185, phase: 0.5, siphonIndex: 2, weight: 0.7 },
-    { fromType: 'junction', fromIdx: 1, toType: 'junction', toIdx: 4, cpX: 430, cpY: 222, phase: 0.85, siphonIndex: 1, weight: 0.6 },
-    { fromType: 'junction', fromIdx: 2, toType: 'junction', toIdx: 5, cpX: 660, cpY: 222, phase: 0.4, siphonIndex: 2, weight: 0.6 },
+    // Upper cross-temple conduits
+    { fromType: 'junction', fromIdx: 0, toType: 'junction', toIdx: 4, cpX: 295, cpY: 185, phase: 0.2, siphonIndex: 0, weight: 0.7, diverterIdx: 0, branch: 'right' },
+    { fromType: 'junction', fromIdx: 1, toType: 'junction', toIdx: 4, cpX: 365, cpY: 192, phase: 0.5, siphonIndex: 1, weight: 0.9, channel: true },
+    { fromType: 'junction', fromIdx: 1, toType: 'junction', toIdx: 0, cpX: 270, cpY: 155, phase: 0.8, siphonIndex: 1, weight: 0.45 },
+    { fromType: 'junction', fromIdx: 10, toType: 'junction', toIdx: 5, cpX: 595, cpY: 192, phase: 0.35, siphonIndex: 2, weight: 0.9, channel: true },
+    { fromType: 'junction', fromIdx: 10, toType: 'junction', toIdx: 2, cpX: 690, cpY: 155, phase: 0.65, siphonIndex: 2, weight: 0.45 },
+    { fromType: 'junction', fromIdx: 2, toType: 'junction', toIdx: 5, cpX: 665, cpY: 185, phase: 0.9, siphonIndex: 3, weight: 0.7, diverterIdx: 2, branch: 'left' },
 
-    // Mid-temple cascade web
-    { fromType: 'junction', fromIdx: 4, toType: 'junction', toIdx: 7, cpX: 410, cpY: 285, phase: 0.2, siphonIndex: 1, weight: 0.85, channel: true },
-    { fromType: 'junction', fromIdx: 5, toType: 'junction', toIdx: 7, cpX: 550, cpY: 285, phase: 0.7, siphonIndex: 1, weight: 0.85, channel: true },
-    { fromType: 'junction', fromIdx: 0, toType: 'junction', toIdx: 7, cpX: 330, cpY: 275, phase: 0.45, siphonIndex: 0, weight: 0.55 },
-    { fromType: 'junction', fromIdx: 2, toType: 'junction', toIdx: 7, cpX: 630, cpY: 275, phase: 0.9, siphonIndex: 2, weight: 0.55 },
-    { fromType: 'junction', fromIdx: 3, toType: 'junction', toIdx: 7, cpX: 285, cpY: 335, phase: 0.3, siphonIndex: 0, weight: 0.45 },
-    { fromType: 'junction', fromIdx: 6, toType: 'junction', toIdx: 7, cpX: 675, cpY: 335, phase: 0.6, siphonIndex: 2, weight: 0.45 },
-    { fromType: 'junction', fromIdx: 7, toType: 'junction', toIdx: 8, cpX: 480, cpY: 362, phase: 0.15, siphonIndex: 1, weight: 0.95, channel: true },
+    // Mid-sanctum distribution relays
+    { fromType: 'junction', fromIdx: 4, toType: 'junction', toIdx: 7, cpX: 332, cpY: 278, phase: 0.15, siphonIndex: 1, weight: 0.85, channel: true, diverterIdx: 4, branch: 'left' },
+    { fromType: 'junction', fromIdx: 4, toType: 'junction', toIdx: 8, cpX: 428, cpY: 266, phase: 0.6, siphonIndex: 1, weight: 0.75, channel: true, diverterIdx: 4, branch: 'right' },
+    { fromType: 'junction', fromIdx: 5, toType: 'junction', toIdx: 8, cpX: 532, cpY: 266, phase: 0.25, siphonIndex: 2, weight: 0.75, channel: true, diverterIdx: 5, branch: 'left' },
+    { fromType: 'junction', fromIdx: 5, toType: 'junction', toIdx: 9, cpX: 628, cpY: 278, phase: 0.7, siphonIndex: 2, weight: 0.85, channel: true, diverterIdx: 5, branch: 'right' },
+    { fromType: 'junction', fromIdx: 3, toType: 'junction', toIdx: 7, cpX: 192, cpY: 325, phase: 0.4, siphonIndex: 0, weight: 0.5 },
+    { fromType: 'junction', fromIdx: 6, toType: 'junction', toIdx: 9, cpX: 768, cpY: 325, phase: 0.85, siphonIndex: 3, weight: 0.5 },
 
-    // Feeds into the 4 Ancient Clepsydras
-    { fromType: 'junction', fromIdx: 3, toType: 'vessel', toIdx: 0, cpX: 112, cpY: 362, phase: 0.1, siphonIndex: 0, vesselIndex: 0, weight: 1.0, channel: true, diverterIdx: 0, branch: 'left' },
-    { fromType: 'junction', fromIdx: 7, toType: 'vessel', toIdx: 0, cpX: 285, cpY: 375, phase: 0.55, siphonIndex: 1, vesselIndex: 0, weight: 0.35 },
-    { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 1, cpX: 408, cpY: 392, phase: 0.75, siphonIndex: 1, vesselIndex: 1, weight: 0.75, channel: true, diverterIdx: 7, branch: 'left' },
-    { fromType: 'junction', fromIdx: 0, toType: 'vessel', toIdx: 1, cpX: 260, cpY: 330, phase: 0.35, siphonIndex: 0, vesselIndex: 1, weight: 0.35, diverterIdx: 0, branch: 'right' },
-    { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 2, cpX: 552, cpY: 392, phase: 0.25, siphonIndex: 1, vesselIndex: 2, weight: 0.75, channel: true, diverterIdx: 7, branch: 'right' },
-    { fromType: 'junction', fromIdx: 2, toType: 'vessel', toIdx: 2, cpX: 700, cpY: 330, phase: 0.85, siphonIndex: 2, vesselIndex: 2, weight: 0.35, diverterIdx: 2, branch: 'left' },
-    { fromType: 'junction', fromIdx: 6, toType: 'vessel', toIdx: 3, cpX: 848, cpY: 362, phase: 0.45, siphonIndex: 2, vesselIndex: 3, weight: 1.0, channel: true, diverterIdx: 2, branch: 'right' },
-    { fromType: 'junction', fromIdx: 7, toType: 'vessel', toIdx: 3, cpX: 675, cpY: 375, phase: 0.95, siphonIndex: 1, vesselIndex: 3, weight: 0.35 }
+    // Complex coupled feeds into all 5 Ancient Clepsydras (60L – 150L)
+    { fromType: 'junction', fromIdx: 3, toType: 'vessel', toIdx: 0, cpX: 92, cpY: 372, phase: 0.1, siphonIndex: 0, vesselIndex: 0, weight: 0.90, channel: true, diverterIdx: 0, branch: 'left' },
+    { fromType: 'junction', fromIdx: 7, toType: 'vessel', toIdx: 0, cpX: 192, cpY: 382, phase: 0.55, siphonIndex: 1, vesselIndex: 0, weight: 0.25, diverterIdx: 4, branch: 'left' },
+
+    { fromType: 'junction', fromIdx: 0, toType: 'vessel', toIdx: 1, cpX: 215, cpY: 315, phase: 0.35, siphonIndex: 0, vesselIndex: 1, weight: 0.35, diverterIdx: 0, branch: 'right', diverterIdx2: 4, branch2: 'left' },
+    { fromType: 'junction', fromIdx: 7, toType: 'vessel', toIdx: 1, cpX: 274, cpY: 378, phase: 0.75, siphonIndex: 1, vesselIndex: 1, weight: 0.85, channel: true, diverterIdx: 4, branch: 'left' },
+    { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 1, cpX: 385, cpY: 365, phase: 0.2, siphonIndex: 2, vesselIndex: 1, weight: 0.20, diverterIdx: 5, branch: 'left' },
+
+    { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 2, cpX: 460, cpY: 318, phase: 0.12, siphonIndex: 1, vesselIndex: 2, weight: 0.65, channel: true, diverterIdx: 4, branch: 'right' },
+    { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 2, cpX: 500, cpY: 318, phase: 0.62, siphonIndex: 2, vesselIndex: 2, weight: 0.65, channel: true, diverterIdx: 5, branch: 'left' },
+    { fromType: 'junction', fromIdx: 4, toType: 'vessel', toIdx: 2, cpX: 416, cpY: 302, phase: 0.42, siphonIndex: 0, vesselIndex: 2, weight: 0.15, diverterIdx: 0, branch: 'right' },
+    { fromType: 'junction', fromIdx: 5, toType: 'vessel', toIdx: 2, cpX: 544, cpY: 302, phase: 0.88, siphonIndex: 3, vesselIndex: 2, weight: 0.15, diverterIdx: 2, branch: 'left' },
+
+    { fromType: 'junction', fromIdx: 8, toType: 'vessel', toIdx: 3, cpX: 575, cpY: 365, phase: 0.3, siphonIndex: 1, vesselIndex: 3, weight: 0.20, diverterIdx: 4, branch: 'right' },
+    { fromType: 'junction', fromIdx: 9, toType: 'vessel', toIdx: 3, cpX: 686, cpY: 378, phase: 0.68, siphonIndex: 2, vesselIndex: 3, weight: 0.85, channel: true, diverterIdx: 5, branch: 'right' },
+    { fromType: 'junction', fromIdx: 2, toType: 'vessel', toIdx: 3, cpX: 745, cpY: 315, phase: 0.92, siphonIndex: 3, vesselIndex: 3, weight: 0.35, diverterIdx: 2, branch: 'left', diverterIdx2: 5, branch2: 'right' },
+
+    { fromType: 'junction', fromIdx: 9, toType: 'vessel', toIdx: 4, cpX: 768, cpY: 382, phase: 0.48, siphonIndex: 2, vesselIndex: 4, weight: 0.25, diverterIdx: 5, branch: 'right' },
+    { fromType: 'junction', fromIdx: 6, toType: 'vessel', toIdx: 4, cpX: 868, cpY: 372, phase: 0.82, siphonIndex: 3, vesselIndex: 4, weight: 0.90, channel: true, diverterIdx: 2, branch: 'right' }
   ],
   gate: {
     x: 480,
-    y: 492,
-    width: 102,
-    height: 52,
+    y: 504,
+    width: 104,
+    height: 50,
     label: 'GRAND CLEPSYDRA GATE'
   },
   deadEnds: [
-    { id: 'deadend-temple-w', x: 235, y: 262, radius: 18, pulse: 0.4 },
-    { id: 'deadend-temple-e', x: 725, y: 262, radius: 18, pulse: 2.1 }
+    { id: 'deadend-temple-w', x: 235, y: 252, radius: 18, pulse: 0.4 },
+    { id: 'deadend-temple-e', x: 725, y: 252, radius: 18, pulse: 2.1 }
   ]
 };

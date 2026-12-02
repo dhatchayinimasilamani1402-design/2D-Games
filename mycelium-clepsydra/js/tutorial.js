@@ -151,13 +151,13 @@
         if (gate.open) {
           return {
             stepLabel: 'OBJ 2 / 2',
-            text: 'All 4 Ancient Clepsydras awakened! Enter the Grand Clepsydra Gate to claim the Championship!',
+            text: 'All 5 Ancient Clepsydras balanced! Race into the Grand Clepsydra Gate while levels hold!',
             target: { x: gate.x, y: gate.y, r: 60, label: 'ENTER TEMPLE GATE' }
           };
         }
         return {
           stepLabel: 'OBJ 1 / 2',
-          text: 'Balance Clepsydras I (70%), II (46%), III (60%) & IV (76%) across the temple hyphae using Siphons (Z/X, C/V, B/N) & Altar Valves (Click/F)!',
+          text: 'Balance 5 Clepsydras (60L–150L: 74%, 46%, 62%, 56%, 80%) via 4 Siphons (Z/X, C/V, B/N, ,/.) & 4 Altar Valves (Click/F)!',
           target: null
         };
       }

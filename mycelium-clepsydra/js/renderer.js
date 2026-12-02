@@ -1132,6 +1132,17 @@
         ctx.fillStyle = v.matched ? '#86efac' : '#e0f2fe';
         ctx.fillText(`${v.label}: ${curPct}% / ${tgtPct}%${trendIcon}`, v.x, top - 10);
 
+        // Render capacity badge inside varied-capacity vessels
+        const cap = v.capacity !== undefined ? v.capacity : 1;
+        if (isClepsydra || cap !== 1) {
+          ctx.font = '700 9px "Segoe UI", sans-serif';
+          ctx.fillStyle = 'rgba(8, 18, 32, 0.72)';
+          this._roundRectPath(ctx, v.x - 16, top + 10, 32, 13, 5);
+          ctx.fill();
+          ctx.fillStyle = '#fde68a';
+          ctx.fillText(`${Math.round(cap * 100)}L`, v.x, top + 19.5);
+        }
+
         if (v.matched) {
           ctx.fillStyle = '#4ade80';
           ctx.fillText('MATCHED', v.x, top + v.height + 16);

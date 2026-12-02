@@ -115,6 +115,8 @@
           this._emit('selectSiphon', 1);
         } else if (code === 'Digit3') {
           this._emit('selectSiphon', 2);
+        } else if (code === 'Digit4') {
+          this._emit('selectSiphon', 3);
         } else if (code === 'KeyF') {
           this._emit('redirectWater');
         }
@@ -180,19 +182,23 @@
      * Index 0 (Siphon 1): Z (-), X (+)
      * Index 1 (Siphon 2): C (-), V (+)
      * Index 2 (Siphon 3): B (-), N (+)
-     * @returns {[number, number, number]}
+     * Index 3 (Siphon 4): , (-), . (+)
+     * @returns {[number, number, number, number]}
      */
     getDualSiphonDirections() {
       let d0 = 0;
       let d1 = 0;
       let d2 = 0;
+      let d3 = 0;
       if (this.keys.has('KeyX')) d0 += 1;
       if (this.keys.has('KeyZ')) d0 -= 1;
       if (this.keys.has('KeyV')) d1 += 1;
       if (this.keys.has('KeyC')) d1 -= 1;
       if (this.keys.has('KeyN')) d2 += 1;
       if (this.keys.has('KeyB')) d2 -= 1;
-      return [d0, d1, d2];
+      if (this.keys.has('Period')) d3 += 1;
+      if (this.keys.has('Comma')) d3 -= 1;
+      return [d0, d1, d2, d3];
     }
 
     /**

@@ -179,6 +179,7 @@
       ];
       return source.map((v) => ({
         ...v,
+        capacity: v.capacity !== undefined ? v.capacity : 1,
         displayFill: v.fill,
         inflow: 0,
         netRate: 0,
@@ -212,6 +213,8 @@
             barrierId: def.barrierId || null,
             diverterIdx: def.diverterIdx !== undefined ? def.diverterIdx : null,
             branch: def.branch || null,
+            diverterIdx2: def.diverterIdx2 !== undefined ? def.diverterIdx2 : null,
+            branch2: def.branch2 || null,
             channel: Boolean(def.channel),
             throttled: false,
             weight,

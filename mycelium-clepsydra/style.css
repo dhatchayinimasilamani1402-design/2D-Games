@@ -157,6 +157,29 @@ body {
   color: var(--glow-amber);
 }
 
+/* Compact HUD pills when 5+ vessels or 4+ siphons are active */
+.hud-pill.vessel-pill.compact {
+  padding: 3px 7px;
+  gap: 4px;
+  font-size: 0.68rem;
+}
+
+.hud-pill.vessel-pill.compact .vessel-bar-wrap {
+  width: 38px;
+  height: 8px;
+}
+
+.hud-pill.siphon-controls.compact {
+  padding: 3px 7px;
+  gap: 4px;
+  font-size: 0.68rem;
+}
+
+.hud-pill.siphon-controls.compact .hud-mini-btn {
+  padding: 1px 6px;
+  font-size: 0.7rem;
+}
+
 /* Mini vessel water bars */
 .vessel-bar-wrap {
   position: relative;

@@ -182,6 +182,18 @@
       this.adjustFlow(step, targetIndex);
     }
 
+    /** Return routing multiplier for a single diverter junction and branch side. */
+    _getDiverterMultiplier(diverterIdx, branch) {
+      if (diverterIdx === null || diverterIdx === undefined) return 1;
+      const j = this.env.junctions[diverterIdx];
+      if (!j || !j.diverter) return 1;
+      const modes = j.modes || ['left', 'split', 'right'];
+      const mode = modes[j.modeIndex || 0] || 'split';
+      if (mode === 'left') return branch === 'left' ? 1.7 : 0.3;
+      if (mode === 'right') return branch === 'right' ? 1.7 : 0.3;
+      return 1;
+    }
+
     /** Propagate siphon rates onto hyphae links with barrier & diverter distribution logic. */
     _syncLinkFlows(barrierSystem) {
       for (const link of this.env.hyphaeLinks) {
@@ -189,10 +201,7 @@
         const baseFlow = siphon && siphon.active ? siphon.flowRate : 0;
         const weight = link.weight !== undefined ? link.weight : 1;
         let gateMult = 1;
-        let routeMult = 1;
         link.throttled = false;
-        link.boosted = false;
-        link.diverted = false;
 
         if (link.barrierId && barrierSystem) {
           const b = typeof barrierSystem.getById === 'function'
@@ -208,20 +217,11 @@
           }
         }
 
-        if (link.diverterIdx !== null && link.diverterIdx !== undefined) {
-          const j = this.env.junctions[link.diverterIdx];
-          if (j && j.diverter) {
-            const modes = j.modes || ['left', 'split', 'right'];
-            const mode = modes[j.modeIndex || 0] || 'split';
-            if (mode === 'left') {
-              routeMult = link.branch === 'left' ? 1.7 : 0.3;
-            } else if (mode === 'right') {
-              routeMult = link.branch === 'right' ? 1.7 : 0.3;
-            }
-            link.boosted = routeMult > 1.2;
-            link.diverted = routeMult < 0.5;
-          }
-        }
+        const routeMult =
+          this._getDiverterMultiplier(link.diverterIdx, link.branch) *
+          this._getDiverterMultiplier(link.diverterIdx2, link.branch2);
+        link.boosted = routeMult > 1.2;
+        link.diverted = routeMult < 0.5;
 
         link.flow = baseFlow * weight * gateMult * routeMult;
       }
@@ -294,10 +294,11 @@
         const baseDrain = vessel.drainRate !== undefined ? vessel.drainRate : this.cfg.VESSEL_DRAIN_RATE;
         const drainRate = baseDrain * this.pressureMultiplier;
 
+        const capacity = Math.max(0.25, vessel.capacity !== undefined ? vessel.capacity : 1);
         const netInflow = (inflows[i] / normWeight) * maxInflow;
         vessel.inflow = netInflow;
 
-        const netRate = netInflow - drainRate;
+        const netRate = (netInflow - drainRate) / capacity;
         vessel.netRate = netRate;
         vessel.trend = netRate > 0.004 ? 'up' : (netRate < -0.004 ? 'down' : 'steady');
         vessel.fill = Math.max(0, Math.min(1, vessel.fill + netRate * dt));
