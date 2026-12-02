@@ -40,7 +40,7 @@
       this._drawCeilingRoots(ctx, env);
       this._drawGlowingMushrooms(ctx, env);
       this._drawParticles(ctx, env);
-      this._drawCavernBorder(ctx);
+      this._drawCavernBorder(ctx, state.pressureMultiplier);
 
       if (state.input.pointer.down && !state.input.pointer.steerSuppressed) {
         this._drawPointerTarget(ctx, state.input.pointer.x, state.input.pointer.y);
@@ -601,7 +601,7 @@
         ctx.stroke();
 
         // Tolerance band & dashed target line
-        const tol = this.config.WATER.TARGET_TOLERANCE;
+        const tol = env.levelDef?.targetTolerance || this.config.WATER.TARGET_TOLERANCE;
         const bandTop = top + v.height * (1 - Math.min(1, v.target + tol));
         const bandBot = top + v.height * (1 - Math.max(0, v.target - tol));
         ctx.shadowBlur = 0;
@@ -751,13 +751,14 @@
       ctx.restore();
     }
 
-    _drawCavernBorder(ctx) {
+    _drawCavernBorder(ctx, pressureMultiplier = 1) {
       const { width: w, height: h } = this;
+      const surging = pressureMultiplier > 1.02;
       ctx.save();
-      ctx.strokeStyle = 'rgba(59, 244, 213, 0.26)';
-      ctx.lineWidth = 3;
-      ctx.shadowColor = '#3bf4d5';
-      ctx.shadowBlur = 12;
+      ctx.strokeStyle = surging ? 'rgba(255, 190, 77, 0.48)' : 'rgba(59, 244, 213, 0.26)';
+      ctx.lineWidth = surging ? 4 : 3;
+      ctx.shadowColor = surging ? '#ffbe4d' : '#3bf4d5';
+      ctx.shadowBlur = surging ? 18 : 12;
       ctx.strokeRect(14, 14, w - 28, h - 28);
       ctx.restore();
     }

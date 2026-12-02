@@ -7,9 +7,14 @@ window.HyphaeRush.LEVELS = window.HyphaeRush.LEVELS || {};
 window.HyphaeRush.LEVELS[2] = {
   id: 2,
   name: 'Split Mycelium',
-  subtitle: 'Level 2 · Dual Water Management',
+  subtitle: 'Level 2 · Dual Water & Gate Timing',
+  difficulty: 'Challenging',
   bgTheme: 'split_mycelium',
-  timeLimit: 105,
+  timeLimit: 95,
+  parTime: 58,
+  targetTolerance: 0.045,
+  surgeThreshold: 35,
+  surgeMaxBoost: 0.25,
   playerStart: { x: 480, y: 84 },
   // Solid fungal rock/root dividers forming two distinct racing lanes with asymmetric layouts
   laneWalls: [
@@ -81,8 +86,8 @@ window.HyphaeRush.LEVELS[2] = {
     { fromType: 'siphon', fromIdx: 1, toType: 'junction', toIdx: 4, cpX: 750, cpY: 185, phase: 0.65, siphonIndex: 1, weight: 0.8 },
     { fromType: 'junction', fromIdx: 5, toType: 'vessel', toIdx: 1, cpX: 845, cpY: 365, phase: 0.85, siphonIndex: 1, vesselIndex: 1, weight: 1.0 }
   ],
-  // Independent gates for Lane 1 (Emerald) and Lane 2 (Amber) with a 14s Dual-Gate Sync Window
-  gateSyncWindow: 14,
+  // Independent gates for Lane 1 (Emerald) and Lane 2 (Amber) with a 12s Dual-Gate Sync Window
+  gateSyncWindow: 12,
   gates: [
     {
       id: 'gate-left',

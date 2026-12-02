@@ -53,6 +53,7 @@
       this.gate = this.gatesList[0];
 
       this.syncWindowMax = this.levelDef?.gateSyncWindow || 0;
+      this.tolerance = this.levelDef?.targetTolerance || this.config.WATER.TARGET_TOLERANCE;
       this.syncTimer = 0;
       this.syncActive = false;
 
@@ -72,7 +73,7 @@
 
       this.feedback = {
         text: this.gatesList.length > 1
-          ? 'Dual Gates: Balance each lane’s vessel to open its Gate, then breach both within 14s!'
+          ? `Dual Gates: Balance each lane’s vessel to open its Gate, then breach both within ${this.syncWindowMax}s!`
           : 'Balance Vessel A & Vessel B water levels to unlock the Gate.',
         tone: 'info',
         timer: 4.8
@@ -201,7 +202,7 @@
       }
 
       // 1. Update each independent gate's open condition & stability margin
-      const tol = this.config.WATER.TARGET_TOLERANCE;
+      const tol = this.tolerance;
       for (const gate of this.gatesList) {
         if (gate.lockedFlash > 0) {
           gate.lockedFlash = Math.max(0, gate.lockedFlash - dt * 2.5);

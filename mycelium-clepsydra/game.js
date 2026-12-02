@@ -31,9 +31,12 @@
       this.environment = new ns.Environment(this.config);
       this.water = new ns.WaterSystem(this.config, this.environment);
       this.gates = new ns.GateAndHazardSystem(this.config, this.environment);
+      this.scoring = new ns.ScoringSystem();
       this.tutorial = new ns.TutorialGuide();
       this.renderer = new ns.Renderer(this.canvas, this.config);
 
+      this.surgeAnnounced = false;
+      this.pressureMultiplier = 1;
       this.vesselHudNodes = [];
       this.siphonHudNodes = [];
       this.completionAnim = this._createEmptyCompletionAnim();
@@ -77,10 +80,13 @@
       }
       this.environment.loadLevel(this.levelDef);
       this.gates.loadLevel(this.levelDef);
-      this.water.reset();
+      this.water.reset(this.levelDef);
+      this.scoring.reset(this.levelDef);
       this.player.reset();
       this.tutorial.reset();
       this.runTime = 0;
+      this.surgeAnnounced = false;
+      this.pressureMultiplier = 1;
       this.timeRemaining = this.levelDef ? this.levelDef.timeLimit : 90;
       this.completionAnim = this._createEmptyCompletionAnim();
       this._rebuildVesselHUD();
@@ -212,6 +218,18 @@
       }
       if (this.ui.hudPhase && this.levelDef) {
         this.ui.hudPhase.textContent = this.levelDef.name;
+      }
+      this._syncLevelRecordMeta(1, this.ui.chipMetaL1);
+      this._syncLevelRecordMeta(2, this.ui.chipMetaL2);
+    }
+
+    _syncLevelRecordMeta(levelId, el) {
+      if (!el) return;
+      const rec = this.scoring.getBestRecord(levelId);
+      if (!rec) {
+        el.textContent = 'Best: —';
+      } else {
+        el.textContent = `Best: ${rec.bestScore} pts · ${rec.bestTime.toFixed(1)}s`;
       }
     }
 
@@ -443,8 +461,18 @@
 
     _finishRun(outcome) {
       this.state = outcome.result === 'won' ? this.config.STATES.WON : this.config.STATES.LOST;
-      const statsText = `Time: ${this.runTime.toFixed(1)}s · Remaining: ${Math.max(0, this.timeRemaining).toFixed(1)}s · Mistakes: ${this.gates.mistakes}`;
       if (outcome.result === 'won') {
+        const tol = this.levelDef?.targetTolerance || this.config.WATER.TARGET_TOLERANCE;
+        const breakdown = this.scoring.finalizeWin({
+          levelId: this.currentLevelId,
+          runTime: this.runTime,
+          timeRemaining: this.timeRemaining,
+          parTime: this.levelDef?.parTime || 45,
+          vessels: this.environment.vessels,
+          tolerance: tol,
+          mistakes: this.gates.mistakes
+        });
+
         if (this.ui.winTitle) {
           this.ui.winTitle.textContent = `Level ${this.currentLevelId} Complete!`;
         }
@@ -453,8 +481,30 @@
           this.ui.btnWinNext.style.display = hasNext ? '' : 'none';
         }
         this.ui.winReason.textContent = outcome.reason;
-        this.ui.winStats.textContent = statsText;
+        this.ui.winStats.textContent =
+          `Time: ${breakdown.runTime.toFixed(1)}s (Best: ${breakdown.bestTime.toFixed(1)}s) · Mistakes: ${this.gates.mistakes}`;
+
+        if (this.ui.winBreakdown) {
+          const rows = [
+            ['Water Match & Gate Score', `+${breakdown.baseAndMatch}`],
+            ['Accuracy Precision Bonus', `+${breakdown.precisionBonus}`],
+            ['Remaining Time Bonus', `+${breakdown.timeBonus}`]
+          ];
+          if (breakdown.parBonus > 0) rows.push(['Fast-Clear Par Bonus', `+${breakdown.parBonus}`]);
+          if (breakdown.flawlessBonus > 0) rows.push(['Flawless Run Bonus', `+${breakdown.flawlessBonus}`]);
+          if (breakdown.mistakePenalty > 0) rows.push(['Mistake Penalty', `-${breakdown.mistakePenalty}`]);
+          rows.push(['Final Score', `${breakdown.totalScore} pts (Best: ${breakdown.bestScore})`]);
+
+          this.ui.winBreakdown.innerHTML = rows
+            .map(([label, val], idx) => {
+              const cls = idx === rows.length - 1 ? 'score-row total' : 'score-row';
+              return `<div class="${cls}"><span>${label}</span><span>${val}</span></div>`;
+            })
+            .join('');
+        }
+        this._syncMenuPicker();
       } else {
+        const statsText = `Time: ${this.runTime.toFixed(1)}s · Score: ${this.scoring.liveScore} · Mistakes: ${this.gates.mistakes}`;
         this.ui.loseReason.textContent = outcome.reason;
         this.ui.loseStats.textContent = statsText;
       }
@@ -496,6 +546,10 @@
       this.ui.hudTimer.textContent = `${secs}s`;
       this.ui.hudTimer.classList.toggle('warn', secs <= 20 && secs > 10);
       this.ui.hudTimer.classList.toggle('danger', secs <= 10);
+
+      if (this.ui.hudScore) {
+        this.ui.hudScore.textContent = `${this.scoring.liveScore}`;
+      }
 
       this.ui.hudVitality.textContent = `${this.gates.vitality} / ${this.config.PLAYER.MAX_VITALITY}`;
       this.ui.hudVitality.classList.toggle('danger', this.gates.vitality === 1);
@@ -570,12 +624,32 @@
         this.runTime += dt;
         this.timeRemaining = Math.max(0, this.timeRemaining - dt);
 
+        // Escalate seepage pressure during late-race surge window
+        const surgeThresh = this.levelDef?.surgeThreshold || 0;
+        const surgeBoost = this.levelDef?.surgeMaxBoost || 0;
+        if (surgeThresh > 0 && this.timeRemaining <= surgeThresh) {
+          const ratio = 1 - Math.max(0, this.timeRemaining) / surgeThresh;
+          this.pressureMultiplier = 1 + ratio * surgeBoost;
+          if (!this.surgeAnnounced) {
+            this.surgeAnnounced = true;
+            this.gates.pushFeedback(
+              'Canopy Surge! Seepage pressure rising — race to finish!',
+              'warn'
+            );
+          }
+        } else {
+          this.pressureMultiplier = 1;
+        }
+        this.water.setPressureMultiplier(this.pressureMultiplier);
+
         this.player.update(dt, this.input, {
           width: this.config.CANVAS_WIDTH,
           height: this.config.CANVAS_HEIGHT
         });
         this.water.update(dt, this.player, this.input);
         let outcome = this.gates.update(dt, this.player);
+        const tol = this.levelDef?.targetTolerance || this.config.WATER.TARGET_TOLERANCE;
+        this.scoring.update(dt, this.environment.vessels, this.gates.gatesList, tol);
         if (!outcome && this.timeRemaining <= 0) {
           outcome = this.gates.triggerTimeOut();
         }
@@ -611,6 +685,7 @@
         input: this.input,
         tutorialPrompt,
         completionAnim: this.completionAnim,
+        pressureMultiplier: this.pressureMultiplier,
         state: this.state
       });
 
@@ -627,6 +702,7 @@
       hudLevelLabel: document.getElementById('hud-level-label'),
       hudPhase: document.getElementById('hud-phase'),
       hudTimer: document.getElementById('hud-timer'),
+      hudScore: document.getElementById('hud-score'),
       hudVitality: document.getElementById('hud-vitality'),
       hudGate: document.getElementById('hud-gate'),
       hudVessels: document.getElementById('hud-vessels'),
@@ -644,8 +720,11 @@
       winTitle: document.getElementById('win-title'),
       winReason: document.getElementById('win-reason'),
       winStats: document.getElementById('win-stats'),
+      winBreakdown: document.getElementById('win-breakdown'),
       loseReason: document.getElementById('lose-reason'),
       loseStats: document.getElementById('lose-stats'),
+      chipMetaL1: document.getElementById('chip-meta-l1'),
+      chipMetaL2: document.getElementById('chip-meta-l2'),
       btnSelectL1: document.getElementById('btn-select-l1'),
       btnSelectL2: document.getElementById('btn-select-l2'),
       btnStart: document.getElementById('btn-start'),

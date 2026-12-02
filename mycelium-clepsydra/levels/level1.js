@@ -8,8 +8,13 @@ window.HyphaeRush.LEVELS[1] = {
   id: 1,
   name: 'Fungal Awakening',
   subtitle: 'Level 1 · Basic Water & Gate Timing',
+  difficulty: 'Intro',
   bgTheme: 'awakening',
   timeLimit: 90,
+  parTime: 45,
+  targetTolerance: 0.05,
+  surgeThreshold: 20,
+  surgeMaxBoost: 0.12,
   playerStart: { x: 480, y: 200 },
   laneWalls: [],
   siphons: [

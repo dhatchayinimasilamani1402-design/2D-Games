@@ -14,17 +14,26 @@
       this.config = config;
       this.cfg = config.WATER;
       this.env = environment;
+      this.tolerance = this.cfg.TARGET_TOLERANCE;
+      this.pressureMultiplier = 1;
       this.selectedIndex = 0;
       this.nearIndex = -1;
       this.hoveredControl = null;
     }
 
-    /** Reset siphon selection and sync initial flow state. */
-    reset() {
+    /** Reset siphon selection, difficulty pressure, and sync initial flow state. */
+    reset(levelDef = null) {
+      this.tolerance = levelDef?.targetTolerance || this.cfg.TARGET_TOLERANCE;
+      this.pressureMultiplier = 1;
       this.selectedIndex = 0;
       this.nearIndex = -1;
       this.hoveredControl = null;
       this._syncLinkFlows();
+    }
+
+    /** Update mid-run pressure multiplier as countdown time grows urgent. */
+    setPressureMultiplier(mult) {
+      this.pressureMultiplier = Math.max(1, mult);
     }
 
     /** Return currently active/selected siphon. */
@@ -189,7 +198,8 @@
         const vessel = this.env.vessels[i];
         const normWeight = Math.max(1, totalWeights[i]);
         const maxInflow = vessel.maxInflowRate !== undefined ? vessel.maxInflowRate : this.cfg.MAX_INFLOW_RATE;
-        const drainRate = vessel.drainRate !== undefined ? vessel.drainRate : this.cfg.VESSEL_DRAIN_RATE;
+        const baseDrain = vessel.drainRate !== undefined ? vessel.drainRate : this.cfg.VESSEL_DRAIN_RATE;
+        const drainRate = baseDrain * this.pressureMultiplier;
 
         const netInflow = (inflows[i] / normWeight) * maxInflow;
         vessel.inflow = netInflow;
@@ -204,8 +214,8 @@
         const lerpFactor = Math.min(1, dt * this.cfg.DISPLAY_SMOOTH_SPEED);
         vessel.displayFill += (vessel.fill - vessel.displayFill) * lerpFactor;
 
-        // Check whether water level matches target within tolerance
-        vessel.matched = Math.abs(vessel.fill - vessel.target) <= this.cfg.TARGET_TOLERANCE;
+        // Check whether water level matches target within level tolerance
+        vessel.matched = Math.abs(vessel.fill - vessel.target) <= this.tolerance;
 
         this._updateVesselBubbles(vessel, dt);
       }

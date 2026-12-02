@@ -24,6 +24,10 @@
               <span id="hud-timer" class="hud-value">90s</span>
             </div>
             <div class="hud-pill">
+              <span class="hud-label">SCORE</span>
+              <span id="hud-score" class="hud-value">0</span>
+            </div>
+            <div class="hud-pill">
               <span class="hud-label">VITALITY</span>
               <span id="hud-vitality" class="hud-value">3 / 3</span>
             </div>
@@ -69,12 +73,14 @@
           </p>
           <div class="level-picker" role="group" aria-label="Select Level">
             <button id="btn-select-l1" class="level-chip active" type="button">
-              <span class="chip-num">LVL 1</span>
+              <span class="chip-num">LVL 1 · INTRO</span>
               <span class="chip-name">Fungal Awakening</span>
+              <span id="chip-meta-l1" class="chip-meta">Best: —</span>
             </button>
             <button id="btn-select-l2" class="level-chip" type="button">
-              <span class="chip-num">LVL 2</span>
+              <span class="chip-num">LVL 2 · CHALLENGING</span>
               <span class="chip-name">Split Mycelium</span>
+              <span id="chip-meta-l2" class="chip-meta">Best: —</span>
             </button>
           </div>
           <div class="menu-actions">
@@ -102,6 +108,7 @@
           <h2 id="win-title" class="modal-title title-win">Level Complete!</h2>
           <p id="win-reason" class="menu-desc"></p>
           <p id="win-stats" class="stats-line"></p>
+          <div id="win-breakdown" class="score-breakdown"></div>
           <div class="menu-actions">
             <button id="btn-win-next" class="primary-btn" type="button">Next Level</button>
             <button id="btn-win-restart" class="secondary-btn" type="button">Replay</button>
@@ -133,6 +140,7 @@
   <script defer src="js/environment.js"></script>
   <script defer src="js/water.js"></script>
   <script defer src="js/gates.js"></script>
+  <script defer src="js/scoring.js"></script>
   <script defer src="js/tutorial.js"></script>
   <script defer src="js/renderer.js"></script>
   <script defer src="levels/level1.js"></script>

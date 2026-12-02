@@ -484,6 +484,38 @@ body {
   font-weight: 700;
 }
 
+.chip-meta {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.score-breakdown {
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(8, 15, 26, 0.82);
+  border: 1px solid rgba(59, 244, 213, 0.22);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  text-align: left;
+  color: #cbd5e1;
+}
+
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.score-row.total {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(142, 169, 184, 0.25);
+  font-weight: 800;
+  color: var(--glow-cyan);
+  font-size: 0.9rem;
+}
+
 .menu-actions {
   display: flex;
   flex-wrap: wrap;
